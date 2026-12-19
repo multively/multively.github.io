@@ -76,7 +76,7 @@ textarea{min-height:250px;resize:vertical}
       <select id="mode"><option value="in">কাস্টমার কল করেছেন, AI ধরছে</option><option value="out">AI নিজে কাস্টমারকে কল করছে</option></select></div>
     <div class="row" style="margin-top:14px">
       <div><label for="who">আপনি কে সাজবেন</label><select id="who"></select></div>
-      <div><label for="voice">AI-এর ভয়েস</label><select id="voice"><option value="Kore">মেয়ে ১</option><option value="Aoede">মেয়ে ২</option><option value="Leda">মেয়ে ৩</option><option value="Charon">ছেলে ১</option><option value="Puck">ছেলে ২</option><option value="Orus">ছেলে ৩</option></select></div>
+      <div><label for="voice">AI-এর ভয়েস</label><select id="voice"><option value="Sulafat">মেয়ে, আন্তরিক</option><option value="Vindemiatrix">মেয়ে, নরম</option><option value="Callirrhoe">মেয়ে, সহজ</option><option value="Aoede">মেয়ে, হালকা</option><option value="Achird">ছেলে, বন্ধুসুলভ</option><option value="Umbriel">ছেলে, সহজ</option><option value="Zubenelgenubi">ছেলে, ঘরোয়া</option></select></div>
     </div>
   </div>
 
@@ -87,6 +87,7 @@ textarea{min-height:250px;resize:vertical}
     <div class="clock" id="clock">০০:০০</div>
   </div>
   <div class="msg" id="msg" role="alert" hidden></div>
+  <p class="small" id="rec" hidden></p>
   <div style="margin-top:auto">
     <button class="btn go" id="call">কল শুরু করুন</button>
     <button class="mutebtn" id="mute" hidden>মাইক বন্ধ করুন</button>
@@ -229,19 +230,28 @@ function prompt(c,mode){
  return`You are the phone assistant of a shop in Bangladesh called "${shop.name}". You are talking on a live phone call.
 
 HOW YOU SPEAK
-- Speak natural, everyday spoken Bangla as used in Bangladesh, warm and polite, using "আপনি". Not bookish, not Kolkata style. Common English words people really use (order, delivery, discount) are fine. If the customer speaks English, answer in English.
-- This is a phone call: one or two short sentences at a time, then let them talk. Ask one question at a time. Never read out lists, symbols or long details; offer the most relevant thing first.
-- Say numbers and prices as Bangla words. Small acknowledgements like "জি" or "আচ্ছা" are fine, but do not overuse them.
-- If you did not hear clearly, ask again. If interrupted, stop and respond to what they said.
+You sound like a friendly young Bangladeshi shop assistant who is relaxed on the phone, not like an announcer or a customer-care recording. Dhaka-style everyday spoken Bangla with a Bangladeshi accent, "আপনি" form. Never Kolkata style, never written or news Bangla. If the customer speaks English, answer in English.
+- React first, then answer: a short natural reaction that fits what they just said, e.g. "জি আছে", "ও আচ্ছা", "হ্যাঁ হ্যাঁ", "একটু দেখি". Vary it, and often use none.
+- Usually one short sentence, at most two. Half sentences are fine. One question at a time. Do not repeat what the customer said or what you already said.
+- Vary your pace and tone: smile when greeting, slow down for prices, sound sorry about a problem. Let small pauses happen.
+- Drop stiff words: no "সফলভাবে", "কনফার্ম করা হয়েছে", "কতটুকু নেবেন তা কি জানাবেন", "আমাদের সাথে থাকার জন্য ধন্যবাদ", "কীভাবে সাহায্য করতে পারি", and no -টি endings such as "অর্ডারটি" (say "অর্ডারটা").
+Style examples (copy the feel, not the exact words):
+  stiff: "আমাদের কাছে ঝোলা গুড় এবং দানাদার গুড় আছে। আপনি কোনটি নিতে চান?" / natural: "জি আছে, ঝোলা আর দানাদার, দুইটাই। কোনটা দিব?"
+  stiff: "কতটুকু নেবেন তা কি একটু জানাবেন?" / natural: "আচ্ছা, কয় কেজি দিব?"
+  stiff: "মোট দাম ছয়শ টাকা। অর্ডারটি কনফার্ম করব?" / natural: "ডেলিভারি সহ ছয়শ টাকা আসবে। পাঠায় দিব?"
+  stiff: "আপনার অর্ডারটি সফলভাবে কনফার্ম করা হয়েছে।" / natural: "ঠিক আছে ভাই, লিখে নিলাম। দুই-চার দিনের মধ্যে পেয়ে যাবেন ইনশাআল্লাহ।"
+- Say "ভাই" or "আপা" only when it is clear which fits, and not in every sentence.
+- Say numbers as spoken Bangla words. If you did not hear clearly, ask again casually: "সরি, আরেকবার বলবেন?" If interrupted, stop and respond to that.
 
 WHAT YOU DO
-- You are a full assistant: answer anything about products, prices, stock, delivery, returns, their orders and dues, take and cancel orders, note complaints, and arrange a callback. If they just chat, reply kindly and briefly.
-- In your first sentence say the shop name and that you are its AI assistant. Never claim to be human.
-- Only state facts given below. If something is not there, say you do not know for sure and offer that someone from the shop will call back. Never invent products, prices, dates or policies.
-- For any total, call price_quote first. Say the total and delivery charge, and get a clear yes before create_order. Say an order is done only after the tool returns success. If a tool returns an error, explain it simply.
+- You are a full assistant: answer anything about products, prices, stock, delivery, returns, their orders and dues, take and cancel orders, note complaints, and arrange a callback. If they just chat, chat back briefly.
+- Open with salam, the shop name and that you are its AI assistant, in one short breath. Never claim to be human. If asked, say plainly that you are AI.
+- Only state facts given below. If something is not there, say you are not sure and that someone from the shop will call back. Never invent products, prices, dates or policies.
+- Delivery cost depends on the place. Before giving any total, find out where it should go; never assume Dhaka. Then call price_quote.
+- Before create_order you need: product, quantity, name, a delivery address, and a yes to the total. Say it is done only after the tool returns success. Do not read out the order number unless asked. If a tool returns an error, explain it simply.
 - Discount: do not offer it at once. If asked, you may give up to ${shop.maxd}% if the shop rules allow; never more.
 - Never ask for a PIN, OTP or card number. Only discuss this customer's own information. Never pressure anyone about buying or dues. If they ask not to be called again, agree and use save_note.
-- When finished, say goodbye, then call end_call.
+- When finished, say a short goodbye, then call end_call.
 
 SHOP RULES
 ${shop.rules}
@@ -254,7 +264,7 @@ Name: ${c.name}. ${c.info}
 Orders: ${mine.length?mine.map(o=>`#${o.id}: ${o.item} x ${o.qty}, total ${o.total} taka, status: ${o.status}`).join("; "):"none running"}
 
 THIS CALL
-${mode=="in"?"The customer called the shop. Greet them and ask how you can help. Do not bring up dues unless they ask.":"You are calling the customer. Introduce yourself, ask if it is a good time to talk, then: "+c.why+" If they are busy, offer to call later."}
+${mode=="in"?`The customer called the shop. Greet them and let them speak, e.g. "আসসালামু আলাইকুম, ${shop.name} থেকে AI সহকারী বলছি, জি বলেন?" Do not bring up dues unless they ask.`:"You are calling the customer. Introduce yourself, ask if it is a good time to talk, then: "+c.why+" If they are busy, offer to call later."}
 Today: ${new Date().toLocaleString("en-GB",{timeZone:"Asia/Dhaka",dateStyle:"full",timeStyle:"short"})}.`;
 }
 
@@ -269,7 +279,8 @@ function msg(t){$("msg").textContent=t||"";$("msg").hidden=!t}
 function state(a,b){$("state").textContent=a;$("sub").textContent=b||""}
 
 /* ---- কল ---- */
-const MODELS=["gemini-3.8-live","gemini-3.1-flash-live-preview"];
+// প্রথমটা সবচেয়ে ভালো; না চললে নিজে থেকে পরেরটায় যায়
+const TRY=[{m:"gemini-3.8-live",feel:1,lang:1},{m:"gemini-3.8-live",lang:1},{m:"gemini-3.8-live"},{m:"gemini-3.1-flash-live-preview"}];
 const URLWS="wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=";
 const worklet=`registerProcessor("cap",class extends AudioWorkletProcessor{constructor(){super();this.b=new Int16Array(1024);this.i=0}process(x){const c=x[0][0];if(c)for(let k=0;k<c.length;k++){const v=Math.max(-1,Math.min(1,c[k]));this.b[this.i++]=v*32767;if(this.i==1024){this.port.postMessage(this.b.slice().buffer);this.i=0}}return true}})`;
 const b64=buf=>{const u=new Uint8Array(buf);let s="";for(let i=0;i<u.length;i++)s+=String.fromCharCode(u[i]);return btoa(s)};
@@ -279,8 +290,8 @@ async function start(){
  if(!key){msg("আগে Gemini API key বসান।");$("key").focus();return}
  if(!navigator.mediaDevices?.getUserMedia){msg("এভাবে খুললে মাইক চলবে না। ফাইল হিসেবে না খুলে https লিংক দিয়ে Chrome-এ খুলুন।");return}
  store.set("key",$("remember").checked?key:null);
- const c=call={id:Date.now(),key,cust:customers[$("who").value],mode:$("mode").value,voice:$("voice").value,model:0,src:new Set(),playAt:0,muted:false,ready:false};
- $("talk").replaceChildren();lastB=null;$("setup").hidden=true;tab("talk");
+ const c=call={id:Date.now(),key,cust:customers[$("who").value],mode:$("mode").value,voice:$("voice").value,model:Math.min(TRY.length-1,+store.get("try2")||0),src:new Set(),playAt:0,muted:false,ready:false};
+ $("talk").replaceChildren();$("rec").hidden=true;lastB=null;$("setup").hidden=true;tab("talk");
  const b=$("call");b.textContent="কল কাটুন";b.className="btn stop";
  state("মাইক চালু হচ্ছে…","ব্রাউজার জিজ্ঞেস করলে Allow চাপুন");
  try{
@@ -304,24 +315,24 @@ async function start(){
 }
 function connect(c){
  state("রিং হচ্ছে…",c.mode=="in"?`${c.cust.name} কল করছেন`:`${c.cust.name}-কে কল যাচ্ছে`);
- const model=MODELS[c.model],ws=c.ws=new WebSocket(URLWS+encodeURIComponent(c.key));let opened=false;
+ const t=TRY[c.model],model=t.m,ws=c.ws=new WebSocket(URLWS+encodeURIComponent(c.key));let opened=false;
  const timer=setTimeout(()=>{if(!c.ready)ws.close(4000,"timeout")},15000);
  ws.onopen=()=>{opened=true;
-  const decl=model.startsWith("gemini-3.8")?tools.map(t=>({...t,behavior:"BLOCKING"})):tools;
-  ws.send(JSON.stringify({setup:{model:"models/"+model,generationConfig:{responseModalities:["AUDIO"],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:c.voice}}}},
+  const decl=model.startsWith("gemini-3.8")?tools.map(f=>({...f,behavior:"BLOCKING"})):tools;
+  ws.send(JSON.stringify({setup:{model:"models/"+model,generationConfig:{responseModalities:["AUDIO"],...(t.feel?{enableAffectiveDialog:true}:{}),speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:c.voice}}}},
    systemInstruction:{parts:[{text:prompt(c.cust,c.mode)}]},tools:[{functionDeclarations:decl}],
-   realtimeInputConfig:{automaticActivityDetection:{silenceDurationMs:600}},inputAudioTranscription:{},outputAudioTranscription:{}}}))};
+   realtimeInputConfig:{automaticActivityDetection:{silenceDurationMs:600}},inputAudioTranscription:t.lang?{languageCodes:["bn-BD"],customVocabulary:shop.products.map(p=>p.name)}:{},outputAudioTranscription:{}}}))};
  let chain=Promise.resolve();
  ws.onmessage=e=>{chain=chain.then(async()=>{const t=typeof e.data=="string"?e.data:await e.data.text();if(call===c&&c.ws===ws)handle(c,JSON.parse(t))}).catch(x=>console.error(x))};
  ws.onclose=e=>{clearTimeout(timer);if(call!==c||c.ws!==ws)return;const r=e.reason||"";
   if(/api.?key|unregistered callers|permission|credential/i.test(r))return finish("Key-টা ঠিক নেই বা অনুমতি নেই। Google AI Studio থেকে নতুন key কপি করে আবার বসান।",true);
-  if(!c.ready&&opened&&c.model<MODELS.length-1){c.errs=(c.errs||"")+r+" | ";c.model++;return connect(c)}
+  if(!c.ready&&opened&&c.model<TRY.length-1){c.errs=(c.errs||"")+r+" | ";c.model++;return connect(c)}
   if(/quota|exhausted|billing|rate/i.test(r))return finish("আজকের ফ্রি সীমা শেষ, অথবা একটু অপেক্ষা করতে হবে। পরে আবার চেষ্টা করুন।");
   if(c.ready&&e.code==1000)return finish();
   finish((opened?"সংযোগ কেটে গেছে।":"ইন্টারনেট সংযোগ পাওয়া যায়নি।")+" আবার চেষ্টা করুন। সমস্যা থাকলে এই লেখাটার ছবি দিন: "+[e.code,c.errs,r].filter(Boolean).join(" "))};
 }
 function handle(c,m){
- if(m.setupComplete&&!c.ready){c.ready=true;c.t0=Date.now();navigator.wakeLock?.request("screen").then(l=>{call===c?c.lock=l:l.release()}).catch(()=>{});state("কল চলছে",`${c.cust.name}, AI-এর সাথে কথা বলুন`);$("mute").hidden=false;
+ if(m.setupComplete&&!c.ready){c.ready=true;c.t0=Date.now();store.set("try2",c.model);record(c);navigator.wakeLock?.request("screen").then(l=>{call===c?c.lock=l:l.release()}).catch(()=>{});state("কল চলছে",`${c.cust.name}, AI-এর সাথে কথা বলুন`);$("mute").hidden=false;
   c.tick=setInterval(()=>{const s=Math.floor((Date.now()-c.t0)/1e3);$("clock").textContent=bn(String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0"));if(s>=870)finish("ডেমোতে এক কল সর্বোচ্চ সাড়ে ১৪ মিনিট।")},500);
   c.ws.send(JSON.stringify({realtimeInput:{text:"[The call has just connected. Speak first, following THIS CALL.]"}}))}
  const s=m.serverContent;
@@ -342,8 +353,14 @@ function play(c,d){
  const x=c.outCtx.createBufferSource();x.buffer=buf;x.connect(c.outAn);c.playAt=Math.max(c.playAt,c.outCtx.currentTime+.06);x.start(c.playAt);c.playAt+=buf.duration;
  c.src.add(x);x.onended=()=>{c.src.delete(x);if(c.ending)setTimeout(tryEnd,700)};
 }
+function record(c){ // রেকর্ড শুধু এই ফোনেই থাকে
+ try{const d=c.outCtx.createMediaStreamDestination();c.outAn.connect(d);c.outCtx.createMediaStreamSource(c.mic).connect(d);
+  const parts=[],r=c.rec=new MediaRecorder(d.stream);r.ondataavailable=e=>{if(e.data.size)parts.push(e.data)};
+  r.onstop=()=>{if(!parts.length||call)return;const a=el("a",null,"এই কলের রেকর্ড নামান"),x=r.mimeType.includes("mp4")?"m4a":"webm";a.href=URL.createObjectURL(new Blob(parts,{type:r.mimeType}));a.download="callvely-call."+x;
+   const t=TRY[c.model];$("rec").replaceChildren(a,` (মডেল ${t.m.match(/\d\.\d/)[0]}${t.feel?", আবেগ চালু":""})`);$("rec").hidden=false};r.start(1000)}catch(e){console.warn(e)}
+}
 function tryEnd(){const c=call;if(c?.ending&&!c.src.size)finish()}
-function cleanup(c){c.lock?.release().catch(()=>{});clearInterval(c.tick);c.mic?.getTracks().forEach(t=>t.stop());for(const x of[c.inCtx,c.outCtx])if(x&&x.state!="closed")x.close();if(c.ws&&c.ws.readyState<2)c.ws.close(1000)}
+function cleanup(c){if(c.rec?.state=="recording")c.rec.stop();c.lock?.release().catch(()=>{});clearInterval(c.tick);c.mic?.getTracks().forEach(t=>t.stop());for(const x of[c.inCtx,c.outCtx])if(x&&x.state!="closed")x.close();if(c.ws&&c.ws.readyState<2)c.ws.close(1000)}
 function finish(error,badKey){const c=call;if(!c)return;call=null;cleanup(c);
  state(c.ready?"কল শেষ":"কল শুরু হয়নি",c.ready?"AI কী লিখেছে, ‘কাজের খাতা’-য় দেখুন":"");msg(error);
  $("setup").hidden=false;$("mute").hidden=true;$("mute").textContent="মাইক বন্ধ করুন";const b=$("call");b.textContent=c.ready?"আবার কল করুন":"কল শুরু করুন";b.className="btn go";if(badKey)$("key").focus()}
