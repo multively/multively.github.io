@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>CallVely ডেমো</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/anek-bangla/index.css">
+<style>
+:root{--ink:#10243a;--ink2:#1b3856;--paper:#eef2f5;--card:#fff;--line:#d3dce4;--mute:#54677a;--sun:#ffc83d;--go:#12805c;--stop:#c8372d;--r:14px}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.55 "Anek Bangla Variable","Nirmala UI","Noto Sans Bengali",sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+[hidden]{display:none!important}
+main{display:grid;grid-template-columns:minmax(340px,430px) minmax(0,1fr);min-height:100vh}
+.phone{background:var(--ink);color:#fff;padding:26px 26px 22px;display:flex;flex-direction:column;gap:16px;position:sticky;top:0;height:100vh;overflow:auto}
+.brand{display:flex;justify-content:space-between;align-items:baseline}
+.brand b{font-size:24px;font-weight:700}
+.brand span{color:#b9c8d6;font-size:15px}
+.phone label{display:block;font-size:15px;color:#c9d6e2;margin-bottom:4px}
+.phone select,.phone input[type=password]{width:100%;padding:10px 12px;border-radius:10px;border:1px solid #46617c;background:var(--ink2);color:#fff}
+.row{display:grid;grid-template-columns:1.75fr 1fr;gap:12px}
+.check{display:flex!important;gap:8px;align-items:center;margin:8px 0 0!important}
+.phone a{color:var(--sun)}
+.small{font-size:15px;color:#c9d6e2;margin:6px 0 0}
+.live{text-align:center;padding:6px 0}
+.live h2{margin:0;font-size:26px;line-height:1.3}
+.live p{margin:2px 0 0;color:#c9d6e2}
+canvas{width:100%;height:92px;display:block;margin:12px 0 4px}
+.clock{font-size:20px;font-variant-numeric:tabular-nums}
+.btn{border:0;border-radius:999px;padding:13px 22px;font-size:19px;font-weight:650;color:#fff;width:100%}
+.go{background:var(--go)}.stop{background:var(--stop)}
+.btn:disabled{opacity:.6;cursor:default}
+.mutebtn{background:transparent;border:1px solid #5b7590;color:#fff;border-radius:999px;padding:9px 18px;width:100%;margin-top:10px}
+.msg{background:#fff3cf;color:#3d2c00;border-radius:10px;padding:10px 14px}
+.work{padding:26px 30px 60px;display:flex;flex-direction:column;gap:18px;min-width:0}
+.tabs{display:flex;gap:6px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.tabs button{background:none;border:0;border-bottom:3px solid transparent;padding:8px 14px;color:var(--mute);font-weight:600}
+.tabs button[aria-selected=true]{color:var(--ink);border-color:var(--sun)}
+.talk{display:flex;flex-direction:column;gap:10px}
+.b{max-width:78%;padding:9px 14px;border-radius:var(--r);background:var(--card);border:1px solid var(--line);align-self:flex-start;overflow-wrap:anywhere}
+.b small{display:block;color:var(--mute);font-size:14px}
+.b.me{align-self:flex-end;background:#dcebe5;border-color:#bcd8cc}
+.b.act{align-self:center;max-width:100%;background:#fff3cf;border-color:#efd58a;font-size:16px}
+.empty{color:var(--mute);max-width:56ch}
+.empty li{margin:6px 0}
+h3{margin:6px 0 8px;font-size:20px}
+.tablewrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;background:var(--card);border:1px solid var(--line)}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:15px;color:var(--mute);font-weight:600}
+td input{width:100%;min-width:80px;border:1px solid transparent;background:transparent;padding:5px 6px;border-radius:7px}
+td input:hover,td input:focus{border-color:var(--line);background:#fff}
+textarea,.field{width:100%;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:#fff}
+textarea{min-height:250px;resize:vertical}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.ghost{background:#fff;border:1px solid var(--line);border-radius:999px;padding:8px 16px}
+@media(max-width:900px){main{grid-template-columns:1fr}.phone{position:static;height:auto;padding:18px 18px 20px;min-height:100svh}.phone select,.phone input[type=password]{font-size:17px;min-height:46px}.tabs{flex-wrap:nowrap}.tabs button{padding:8px 9px;font-size:16px;white-space:nowrap}canvas{height:76px}.work{padding:20px 16px 50px}.two{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main>
+<section class="phone" aria-label="ফোন">
+  <div class="brand"><b>CallVely</b><span>পরীক্ষার ডেমো</span></div>
+
+  <div id="setup">
+    <div id="keybox">
+      <label for="key">Gemini API key</label>
+      <input id="key" type="password" autocomplete="off" spellcheck="false">
+      <label class="check"><input id="remember" type="checkbox"> এই ফোনে/কম্পিউটারে মনে রাখো</label>
+      <p class="small">Key নেই? <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio থেকে নিন</a>। Key শুধু Google-এর কাছে যায়।</p>
+    </div>
+    <div style="margin-top:14px"><label for="mode">কলের ধরন</label>
+      <select id="mode"><option value="in">কাস্টমার কল করেছেন, AI ধরছে</option><option value="out">AI নিজে কাস্টমারকে কল করছে</option></select></div>
+    <div class="row" style="margin-top:14px">
+      <div><label for="who">আপনি কে সাজবেন</label><select id="who"></select></div>
+      <div><label for="voice">AI-এর ভয়েস</label><select id="voice"><option value="Kore">মেয়ে ১</option><option value="Aoede">মেয়ে ২</option><option value="Leda">মেয়ে ৩</option><option value="Charon">ছেলে ১</option><option value="Puck">ছেলে ২</option><option value="Orus">ছেলে ৩</option></select></div>
+    </div>
+  </div>
+
+  <div class="live">
+    <h2 id="state">কল শুরু হয়নি</h2>
+    <p id="sub">হেডফোন পরলে সবচেয়ে ভালো শোনা যাবে</p>
+    <canvas id="wave" width="760" height="184" aria-hidden="true"></canvas>
+    <div class="clock" id="clock">০০:০০</div>
+  </div>
+  <div class="msg" id="msg" role="alert" hidden></div>
+  <div style="margin-top:auto">
+    <button class="btn go" id="call">কল শুরু করুন</button>
+    <button class="mutebtn" id="mute" hidden>মাইক বন্ধ করুন</button>
+  </div>
+</section>
+
+<section class="work">
+  <div class="tabs" role="tablist">
+    <button role="tab" data-t="talk" aria-selected="true">কথাবার্তা</button>
+    <button role="tab" data-t="book" aria-selected="false">কাজের খাতা <span id="n"></span></button>
+    <button role="tab" data-t="shop" aria-selected="false">দোকানের তথ্য</button>
+  </div>
+  <div id="p-talk"><div class="talk" id="talk" aria-live="polite"></div>
+    <div class="empty" id="hint"><h3>কাস্টমার সেজে এগুলো জিজ্ঞেস করে দেখুন</h3><ul>
+      <li>“খেজুরের গুড় আছে? দাম কত? চিনি মেশানো না তো?”</li>
+      <li>“দুই কেজি নেব, একটু কমে দেন।”</li>
+      <li>“আমার আগের অর্ডারটা কোথায়?”</li>
+      <li>“আমার কত টাকা বাকি আছে?”</li>
+      <li>“ঘি-তে গন্ধ পেয়েছি, ফেরত দিতে চাই।”</li>
+      <li>“আপনাদের কাছে মোবাইল ফোন আছে?” (দোকানে নেই, AI বানিয়ে বলে কি না দেখুন)</li>
+      <li>AI কথা বলার মাঝখানে কথা বলে উঠুন, সে থামে কি না দেখুন।</li></ul></div></div>
+  <div id="p-book" hidden></div>
+  <div id="p-shop" hidden>
+    <p class="empty">এটা নকল দোকান। এখানে যা বদলাবেন, পরের কলে AI সেটাই জানবে।</p>
+    <div class="two"><div><label for="sname">দোকানের নাম</label><input class="field" id="sname"></div><div><label for="maxd">সর্বোচ্চ ছাড় (%)</label><input class="field" id="maxd" type="number" min="0" max="90"></div></div>
+    <h3 style="margin-top:20px">পণ্য</h3><div class="tablewrap"><table><thead><tr><th>নাম</th><th>একক</th><th>দাম (৳)</th><th>স্টক</th><th>বিবরণ</th></tr></thead><tbody id="prods"></tbody></table></div>
+    <p><button class="ghost" id="addp">পণ্য যোগ করুন</button></p>
+    <h3><label for="rules">দোকানের নিয়ম ও তথ্য</label></h3><textarea id="rules"></textarea>
+    <p><button class="ghost" id="reset">সব আগের মতো করুন</button></p>
+  </div>
+</section>
+</main>
+<script>
+"use strict";
+const $=id=>document.getElementById(id), bn=s=>String(s).replace(/\d/g,d=>"০১২৩৪৫৬৭৮৯"[d]);
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const store={get(k){try{return localStorage.getItem("callvely."+k)}catch{return null}},set(k,v){try{v==null?localStorage.removeItem("callvely."+k):localStorage.setItem("callvely."+k,v)}catch{}}};
+
+const fresh=()=>({
+ name:"নমুনা ফুডস",maxd:5,
+ products:[
+  {name:"খেজুরের ঝোলা গুড়",unit:"কেজি",price:480,stock:25,note:"খেজুরের রস জ্বাল দিয়ে তৈরি, চিনি মেশানো নয়। ফ্রিজে ৩ মাস ভালো থাকে।"},
+  {name:"দানাদার খেজুর গুড়",unit:"কেজি",price:550,stock:18,note:"নতুন এসেছে, শীতের প্রথম রসের। আগের দাম ছিল ৬০০ টাকা। হালকা মিষ্টি।"},
+  {name:"গাওয়া ঘি",unit:"৫০০ গ্রাম",price:850,stock:12,note:"গরুর দুধের সর থেকে তৈরি। ৬ মাস ভালো থাকে।"},
+  {name:"সরিষা ফুলের মধু",unit:"৫০০ গ্রাম",price:420,stock:30,note:"শীতে জমে যেতে পারে, এটা স্বাভাবিক।"},
+  {name:"কাঠের ঘানির সরিষার তেল",unit:"লিটার",price:340,stock:0,note:"এখন স্টক নেই, ৫ দিন পরে আসবে।"}],
+ rules:`ঠিকানা: ১২ নমুনা রোড, মিরপুর, ঢাকা (নকল ঠিকানা)
+খোলা: শনি থেকে বৃহস্পতি, সকাল ১০টা থেকে রাত ৯টা। শুক্রবার বন্ধ।
+ডেলিভারি চার্জ: ঢাকার ভেতরে ৬০ টাকা, বাইরে ১২০ টাকা।
+ফ্রি ডেলিভারি: পণ্যের দাম ২০০০ টাকা বা বেশি হলে।
+ডেলিভারির সময়: ঢাকায় ১-২ দিন, বাইরে ২-৪ দিন।
+পেমেন্ট: ক্যাশ অন ডেলিভারি, বিকাশ বা নগদ। ফোনে কখনো পিন বা OTP চাওয়া হয় না।
+ফেরত: পণ্যে সমস্যা থাকলে পাওয়ার ৩ দিনের মধ্যে জানাতে হবে। বদলে দেওয়া হয় বা টাকা ফেরত দেওয়া হয়।
+ছাড়: ২ কেজি বা তার বেশি গুড় নিলে ছাড় দেওয়া যায়।`});
+const customers=[
+ {name:"রহিম উদ্দিন",tag:"পুরোনো",info:"পুরোনো কাস্টমার। এলাকা: মিরপুর ১০, ঢাকা। ১২ দিন আগে ১ কেজি খেজুরের ঝোলা গুড় নিয়েছেন (ডেলিভারি হয়েছে)। বাকি: ০ টাকা।",why:"আগের ঝোলা গুড় কেমন লেগেছে জানা, তারপর আগ্রহ থাকলে নতুন দানাদার গুড়ের কথা বলা।",orders:[]},
+ {name:"সালমা বেগম",tag:"বাকি আছে",info:"নিয়মিত কাস্টমার। এলাকা: রংপুর সদর। বাকি: ১২৭০ টাকা, দেওয়ার কথা ছিল গত সপ্তাহে। একটি চলমান অর্ডার আছে।",why:"ভদ্রভাবে ১২৭০ টাকা বাকির কথা মনে করানো আর কবে দিতে পারবেন জেনে নেওয়া। চাপ দেওয়া যাবে না।",orders:[{id:"101",customer:"সালমা বেগম",item:"গাওয়া ঘি",qty:1,unit:"৫০০ গ্রাম",discount:0,delivery:120,total:970,address:"রংপুর সদর",status:"কুরিয়ারে আছে, আগামীকাল পৌঁছাবে",old:true}]},
+ {name:"নতুন কাস্টমার",tag:"অচেনা",info:"নতুন নম্বর, আগে কিছু কেনেননি। নাম জানা নেই।",why:"অনলাইন ফর্মে দানাদার খেজুর গুড় নিয়ে জানতে চেয়েছিলেন, সেই প্রশ্নের উত্তর দেওয়া।",orders:[]}];
+
+let shop;try{shop=JSON.parse(store.get("shop"))}catch{} if(!shop||!Array.isArray(shop.products))shop=fresh();
+let log=[],orders=[],nextId=201,call=null;
+const saveShop=()=>store.set("shop",JSON.stringify(shop));
+customers.forEach((c,i)=>{const o=el("option",null,`${c.name}, ${c.tag}`);o.value=i;$("who").append(o)});
+$("key").value=store.get("key")||"";$("remember").checked=!!$("key").value;
+
+function drawShop(){
+ $("sname").value=shop.name;$("maxd").value=shop.maxd;$("rules").value=shop.rules;
+ $("prods").replaceChildren(...shop.products.map(p=>{const tr=el("tr");
+  for(const k of["name","unit","price","stock","note"]){const td=el("td"),i=el("input");i.value=p[k];i.setAttribute("aria-label",k);
+   if(k=="price"||k=="stock"){i.type="number";i.min=0}
+   if(k=="note")i.style.minWidth="240px";if(k=="name")i.style.minWidth="170px";
+   i.onchange=()=>{p[k]=i.type=="number"?Math.max(0,+i.value||0):i.value.trim();saveShop()};td.append(i);tr.append(td)}return tr}));
+}
+$("sname").onchange=e=>{shop.name=e.target.value.trim();saveShop()};
+$("maxd").onchange=e=>{shop.maxd=Math.min(90,Math.max(0,+e.target.value||0));e.target.value=shop.maxd;saveShop()};
+$("rules").onchange=e=>{shop.rules=e.target.value;saveShop()};
+$("addp").onclick=()=>{shop.products.push({name:"নতুন পণ্য",unit:"পিস",price:100,stock:10,note:""});saveShop();drawShop()};
+$("reset").onclick=()=>{shop=fresh();saveShop();drawShop()};
+
+function tab(t){document.querySelectorAll("[data-t]").forEach(b=>b.setAttribute("aria-selected",b.dataset.t==t));for(const k of["talk","book","shop"])$("p-"+k).hidden=k!=t}
+document.querySelectorAll("[data-t]").forEach(b=>b.onclick=()=>tab(b.dataset.t));
+function drawBook(){
+ $("n").textContent=orders.length+log.length?`(${bn(orders.length+log.length)})`:"";
+ const box=$("p-book");box.replaceChildren();
+ if(!orders.length&&!log.length){box.append(el("p","empty","কলের সময় AI যে অর্ডার, অভিযোগ বা কল-ব্যাক লিখবে, সেগুলো এখানে জমা হবে।"));return}
+ const table=(title,heads,rows)=>{box.append(el("h3",null,title));const w=el("div","tablewrap"),t=el("table"),h=el("tr");heads.forEach(x=>h.append(el("th",null,x)));t.append(h);
+  rows.forEach(r=>{const tr=el("tr");r.forEach(x=>tr.append(el("td",null,x)));t.append(tr)});w.append(t);box.append(w)};
+ if(orders.length)table("অর্ডার",["নম্বর","কাস্টমার","পণ্য","মোট","ঠিকানা","অবস্থা"],orders.map(o=>[bn(o.id),o.customer,`${o.item}, ${bn(o.qty)} × ${bn(o.unit)}${o.discount?` (${bn(o.discount)}% ছাড়)`:""}`,"৳"+bn(o.total),o.address,o.status]));
+ if(log.length)table("অন্যান্য কাজ",["ধরন","কাস্টমার","বিবরণ"],log.map(l=>[l.type,l.who,l.text]));
+}
+
+/* ---- AI যে কাজগুলো করতে পারে। হিসাব আর সীমা এখানে কোড দিয়ে যাচাই হয়, AI-এর উপর ছাড়া হয় না ---- */
+const S={type:"STRING"},N={type:"NUMBER"};
+const fn=(name,description,properties,required)=>({name,description,...(properties?{parameters:{type:"OBJECT",properties,required}}:{})});
+const tools=[
+ fn("price_quote","Calculate the exact total for an order before telling the customer. Always use this instead of doing arithmetic.",{product:S,quantity:N,discount_percent:N,inside_dhaka:{type:"BOOLEAN"}},["product","quantity","inside_dhaka"]),
+ fn("create_order","Save a new order. Call only after the customer clearly confirmed product, quantity, total, name and address.",{customer_name:S,product:S,quantity:N,discount_percent:N,inside_dhaka:{type:"BOOLEAN"},address:S},["customer_name","product","quantity","inside_dhaka","address"]),
+ fn("cancel_order","Cancel an order the customer asked to cancel.",{order_id:S,reason:S},["order_id"]),
+ fn("save_complaint","Write down a complaint, return or exchange request.",{details:S},["details"]),
+ fn("save_note","Save a promise or useful information, e.g. a promised payment date, feedback, or a request not to be called again.",{details:S},["details"]),
+ fn("schedule_callback","A human from the shop will call back. Use when you do not know the answer, or the customer wants a human.",{when:S,reason:S},["when","reason"]),
+ fn("end_call","Hang up. Call only after both sides have said goodbye.")];
+const norm=s=>String(s||"").normalize("NFC").toLowerCase().replace(/\s+/g," ").trim();
+function quote(a){
+ const q=norm(a.product),near=shop.products.filter(p=>norm(p.name)===q);
+ if(near.length!==1)return{error:"Product not matched exactly. Use one exact name: "+shop.products.map(p=>p.name).join(", ")};
+ const p=near[0],n=Number(a.quantity),d=Number(a.discount_percent||0);
+ if(!Number.isInteger(n)||n<1)return{error:"Quantity must be a whole number of units, at least 1."};
+ if(n>p.stock)return{error:`Not enough stock. Available: ${p.stock}`};
+ if(!(d>=0&&d<=shop.maxd))return{error:`Discount not allowed. Maximum is ${shop.maxd}%.`};
+ const goods=Math.round(p.price*n*(1-d/100)),r=deliveryRule(),delivery=r.free&&goods>=r.free?0:(a.inside_dhaka?r.inside:r.outside);
+ return{p,n,d,goods,delivery,total:goods+delivery};
+}
+function deliveryRule(){ // দোকানের নিয়মের লেখা থেকেই চার্জ পড়া হয়
+ const t=shop.rules.replace(/[০-৯]/g,c=>"০১২৩৪৫৬৭৮৯".indexOf(c)),g=(re,d)=>{const m=t.match(re);return m?+m[1]:d};
+ return{inside:g(/ভেতরে\s*(\d+)/,60),outside:g(/বাইরে\s*(\d+)\s*টাকা/,120),free:g(/ফ্রি ডেলিভারি[^\d\n]*(\d+)/,0)};
+}
+function run(name,a){
+ const who=call.cust.name;
+ const add=(type,text)=>{log.push({type,who,text});act(`${type}: ${text}`);drawBook();return{result:"saved"}};
+ switch(name){
+  case"price_quote":{const q=quote(a);return q.error?q:{product:q.p.name,goods_price:q.goods,delivery:q.delivery,total_taka:q.total}}
+  case"create_order":{const q=quote(a);if(q.error)return q;if(!norm(a.address)||!norm(a.customer_name))return{error:"Name and address are required."};
+   q.p.stock-=q.n;saveShop();drawShop();
+   const o={id:String(nextId++),customer:a.customer_name,item:q.p.name,qty:q.n,unit:q.p.unit,discount:q.d,delivery:q.delivery,total:q.total,address:a.address,status:"নতুন"};orders.push(o);
+   act(`অর্ডার ${bn(o.id)} লেখা হলো: ${o.item} × ${bn(o.qty)}, মোট ৳${bn(o.total)}`);drawBook();return{result:"order saved",order_id:o.id,total_taka:o.total}}
+  case"cancel_order":{const id=String(a.order_id).replace(/[০-৯]/g,c=>"০১২৩৪৫৬৭৮৯".indexOf(c)).replace(/\D/g,""),o=orders.find(o=>o.id===id&&(o.call===call.id||!o.old));
+   if(call.cust.orders.some(o=>o.id===id))return{error:"Already with the courier; cannot cancel by phone. Offer a callback from a human."};
+   if(!o)return{error:"Order not found."};if(o.status=="বাতিল")return{error:"Already cancelled."};
+   o.status="বাতিল";const p=shop.products.find(p=>p.name===o.item);if(p){p.stock+=o.qty;saveShop();drawShop()}act(`অর্ডার ${bn(id)} বাতিল হলো`);drawBook();return{result:"cancelled"}}
+  case"save_complaint":return add("অভিযোগ",a.details);
+  case"save_note":return add("নোট",a.details);
+  case"schedule_callback":return add("মানুষ কল দেবে",`${a.when}: ${a.reason}`);
+  case"end_call":call.ending=true;setTimeout(tryEnd,1500);return{result:"ok"};
+  default:return{error:"Unknown action"};
+ }
+}
+function prompt(c,mode){
+ const mine=[...c.orders,...orders.filter(o=>o.customer===c.name)];
+ return`You are the phone assistant of a shop in Bangladesh called "${shop.name}". You are talking on a live phone call.
+
+HOW YOU SPEAK
+- Speak natural, everyday spoken Bangla as used in Bangladesh, warm and polite, using "আপনি". Not bookish, not Kolkata style. Common English words people really use (order, delivery, discount) are fine. If the customer speaks English, answer in English.
+- This is a phone call: one or two short sentences at a time, then let them talk. Ask one question at a time. Never read out lists, symbols or long details; offer the most relevant thing first.
+- Say numbers and prices as Bangla words. Small acknowledgements like "জি" or "আচ্ছা" are fine, but do not overuse them.
+- If you did not hear clearly, ask again. If interrupted, stop and respond to what they said.
+
+WHAT YOU DO
+- You are a full assistant: answer anything about products, prices, stock, delivery, returns, their orders and dues, take and cancel orders, note complaints, and arrange a callback. If they just chat, reply kindly and briefly.
+- In your first sentence say the shop name and that you are its AI assistant. Never claim to be human.
+- Only state facts given below. If something is not there, say you do not know for sure and offer that someone from the shop will call back. Never invent products, prices, dates or policies.
+- For any total, call price_quote first. Say the total and delivery charge, and get a clear yes before create_order. Say an order is done only after the tool returns success. If a tool returns an error, explain it simply.
+- Discount: do not offer it at once. If asked, you may give up to ${shop.maxd}% if the shop rules allow; never more.
+- Never ask for a PIN, OTP or card number. Only discuss this customer's own information. Never pressure anyone about buying or dues. If they ask not to be called again, agree and use save_note.
+- When finished, say goodbye, then call end_call.
+
+SHOP RULES
+${shop.rules}
+
+PRODUCTS (price per unit, in taka)
+${shop.products.map(p=>`- ${p.name} | unit: ${p.unit} | price: ${p.price} | stock: ${p.stock} | ${p.note}`).join("\n")}
+
+THIS CUSTOMER
+Name: ${c.name}. ${c.info}
+Orders: ${mine.length?mine.map(o=>`#${o.id}: ${o.item} x ${o.qty}, total ${o.total} taka, status: ${o.status}`).join("; "):"none running"}
+
+THIS CALL
+${mode=="in"?"The customer called the shop. Greet them and ask how you can help. Do not bring up dues unless they ask.":"You are calling the customer. Introduce yourself, ask if it is a good time to talk, then: "+c.why+" If they are busy, offer to call later."}
+Today: ${new Date().toLocaleString("en-GB",{timeZone:"Asia/Dhaka",dateStyle:"full",timeStyle:"short"})}.`;
+}
+
+/* ---- কথাবার্তার লেখা ---- */
+let lastB=null;
+const show=e=>{if(innerWidth>900)e.scrollIntoView({block:"nearest"})}; // ফোনে পাতা নিজে থেকে সরবে না
+function say(side,t){if(!t)return;$("hint").hidden=true;
+ if(!lastB||lastB.side!==side){const d=el("div","b"+(side=="me"?" me":""));d.append(el("small",null,side=="me"?"কাস্টমার (আপনি)":"AI"));const s=el("span");d.append(s);$("talk").append(d);lastB={side,s}}
+ lastB.s.textContent+=t;show(lastB.s)}
+function act(t){$("hint").hidden=true;const d=el("div","b act",t);$("talk").append(d);lastB=null;show(d)}
+function msg(t){$("msg").textContent=t||"";$("msg").hidden=!t}
+function state(a,b){$("state").textContent=a;$("sub").textContent=b||""}
+
+/* ---- কল ---- */
+const MODELS=["gemini-3.8-live","gemini-3.1-flash-live-preview"];
+const URLWS="wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=";
+const worklet=`registerProcessor("cap",class extends AudioWorkletProcessor{constructor(){super();this.b=new Int16Array(1024);this.i=0}process(x){const c=x[0][0];if(c)for(let k=0;k<c.length;k++){const v=Math.max(-1,Math.min(1,c[k]));this.b[this.i++]=v*32767;if(this.i==1024){this.port.postMessage(this.b.slice().buffer);this.i=0}}return true}})`;
+const b64=buf=>{const u=new Uint8Array(buf);let s="";for(let i=0;i<u.length;i++)s+=String.fromCharCode(u[i]);return btoa(s)};
+
+async function start(){
+ const key=$("key").value.trim();msg("");
+ if(!key){msg("আগে Gemini API key বসান।");$("key").focus();return}
+ if(!navigator.mediaDevices?.getUserMedia){msg("এভাবে খুললে মাইক চলবে না। ফাইল হিসেবে না খুলে https লিংক দিয়ে Chrome-এ খুলুন।");return}
+ store.set("key",$("remember").checked?key:null);
+ const c=call={id:Date.now(),key,cust:customers[$("who").value],mode:$("mode").value,voice:$("voice").value,model:0,src:new Set(),playAt:0,muted:false,ready:false};
+ $("talk").replaceChildren();lastB=null;$("setup").hidden=true;tab("talk");
+ const b=$("call");b.textContent="কল কাটুন";b.className="btn stop";
+ state("মাইক চালু হচ্ছে…","ব্রাউজার জিজ্ঞেস করলে Allow চাপুন");
+ try{
+  c.mic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1}});
+  if(call!==c){c.mic.getTracks().forEach(t=>t.stop());return}
+  c.inCtx=new AudioContext({sampleRate:16000});c.outCtx=new AudioContext({sampleRate:24000});
+  await Promise.all([c.inCtx.resume(),c.outCtx.resume()]);
+  try{await c.inCtx.audioWorklet.addModule("data:text/javascript;base64,"+btoa(worklet));c.worklet=true}catch(e){c.worklet=false}
+  if(call!==c)return cleanup(c);
+ }catch(e){
+  const m={NotAllowedError:"মাইকের অনুমতি পাওয়া যায়নি। ঠিকানার ঘরের পাশের আইকনে চেপে Microphone-এ Allow দিন।",NotFoundError:"কোনো মাইক পাওয়া যায়নি। মাইক বা হেডফোন লাগিয়ে আবার চেষ্টা করুন।",NotReadableError:"অন্য কোনো সফটওয়্যার মাইক ব্যবহার করছে। সেটা বন্ধ করে আবার চেষ্টা করুন।"};
+  if(call===c)finish(m[e.name]||"মাইক চালু করা যায়নি। Google Chrome দিয়ে খুলে দেখুন। ("+e.message+")");else cleanup(c);return}
+ const s=c.inCtx.createMediaStreamSource(c.mic),n=c.worklet?new AudioWorkletNode(c.inCtx,"cap"):c.inCtx.createScriptProcessor(1024,1,1);
+ c.inAn=c.inCtx.createAnalyser();c.outAn=c.outCtx.createAnalyser();c.inAn.fftSize=c.outAn.fftSize=256;
+ s.connect(c.inAn);s.connect(n);const z=c.inCtx.createGain();z.gain.value=0;n.connect(z).connect(c.inCtx.destination);c.outAn.connect(c.outCtx.destination);
+ c.node=n;
+ const send=b=>{if(c.ready&&!c.muted&&!c.ending&&c.ws.readyState==1)c.ws.send(JSON.stringify({realtimeInput:{audio:{data:b64(b),mimeType:"audio/pcm;rate=16000"}}}))};
+ if(c.worklet)n.port.onmessage=e=>send(e.data);
+ else n.onaudioprocess=e=>send(Int16Array.from(e.inputBuffer.getChannelData(0),v=>Math.max(-1,Math.min(1,v))*32767).buffer);
+ connect(c);
+}
+function connect(c){
+ state("রিং হচ্ছে…",c.mode=="in"?`${c.cust.name} কল করছেন`:`${c.cust.name}-কে কল যাচ্ছে`);
+ const model=MODELS[c.model],ws=c.ws=new WebSocket(URLWS+encodeURIComponent(c.key));let opened=false;
+ const timer=setTimeout(()=>{if(!c.ready)ws.close(4000,"timeout")},15000);
+ ws.onopen=()=>{opened=true;
+  const decl=model.startsWith("gemini-3.8")?tools.map(t=>({...t,behavior:"BLOCKING"})):tools;
+  ws.send(JSON.stringify({setup:{model:"models/"+model,generationConfig:{responseModalities:["AUDIO"],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:c.voice}}}},
+   systemInstruction:{parts:[{text:prompt(c.cust,c.mode)}]},tools:[{functionDeclarations:decl}],
+   realtimeInputConfig:{automaticActivityDetection:{silenceDurationMs:600}},inputAudioTranscription:{},outputAudioTranscription:{}}}))};
+ let chain=Promise.resolve();
+ ws.onmessage=e=>{chain=chain.then(async()=>{const t=typeof e.data=="string"?e.data:await e.data.text();if(call===c&&c.ws===ws)handle(c,JSON.parse(t))}).catch(x=>console.error(x))};
+ ws.onclose=e=>{clearTimeout(timer);if(call!==c||c.ws!==ws)return;const r=e.reason||"";
+  if(/api.?key|unregistered callers|permission|credential/i.test(r))return finish("Key-টা ঠিক নেই বা অনুমতি নেই। Google AI Studio থেকে নতুন key কপি করে আবার বসান।",true);
+  if(!c.ready&&opened&&c.model<MODELS.length-1){c.errs=(c.errs||"")+r+" | ";c.model++;return connect(c)}
+  if(/quota|exhausted|billing|rate/i.test(r))return finish("আজকের ফ্রি সীমা শেষ, অথবা একটু অপেক্ষা করতে হবে। পরে আবার চেষ্টা করুন।");
+  if(c.ready&&e.code==1000)return finish();
+  finish((opened?"সংযোগ কেটে গেছে।":"ইন্টারনেট সংযোগ পাওয়া যায়নি।")+" আবার চেষ্টা করুন। সমস্যা থাকলে এই লেখাটার ছবি দিন: "+[e.code,c.errs,r].filter(Boolean).join(" "))};
+}
+function handle(c,m){
+ if(m.setupComplete&&!c.ready){c.ready=true;c.t0=Date.now();navigator.wakeLock?.request("screen").then(l=>{call===c?c.lock=l:l.release()}).catch(()=>{});state("কল চলছে",`${c.cust.name}, AI-এর সাথে কথা বলুন`);$("mute").hidden=false;
+  c.tick=setInterval(()=>{const s=Math.floor((Date.now()-c.t0)/1e3);$("clock").textContent=bn(String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0"));if(s>=870)finish("ডেমোতে এক কল সর্বোচ্চ সাড়ে ১৪ মিনিট।")},500);
+  c.ws.send(JSON.stringify({realtimeInput:{text:"[The call has just connected. Speak first, following THIS CALL.]"}}))}
+ const s=m.serverContent;
+ if(s){
+  if(s.interrupted){c.src.forEach(x=>{try{x.stop()}catch{}});c.src.clear();c.playAt=0}
+  say("me",s.inputTranscription?.text);
+  for(const p of s.modelTurn?.parts||[])if(p.inlineData?.data)play(c,p.inlineData);
+  say("ai",s.outputTranscription?.text);
+  if(s.turnComplete&&lastB?.side=="ai")lastB=null;
+  if(c.ending)tryEnd();
+ }
+ if(m.toolCall){const functionResponses=(m.toolCall.functionCalls||[]).map(f=>{let response;try{response=run(f.name,f.args||{})}catch(e){response={error:"Action failed"};console.error(e)}return{id:f.id,name:f.name,response}});
+  if(c.ws.readyState==1)c.ws.send(JSON.stringify({toolResponse:{functionResponses}}))}
+}
+function play(c,d){
+ const raw=atob(d.data),n=raw.length>>1;if(!n)return;const rate=+(/rate=(\d+)/.exec(d.mimeType||"")?.[1]||24000),buf=c.outCtx.createBuffer(1,n,rate),f=buf.getChannelData(0);
+ for(let i=0;i<n;i++){let v=raw.charCodeAt(2*i)|raw.charCodeAt(2*i+1)<<8;if(v>32767)v-=65536;f[i]=v/32768}
+ const x=c.outCtx.createBufferSource();x.buffer=buf;x.connect(c.outAn);c.playAt=Math.max(c.playAt,c.outCtx.currentTime+.06);x.start(c.playAt);c.playAt+=buf.duration;
+ c.src.add(x);x.onended=()=>{c.src.delete(x);if(c.ending)setTimeout(tryEnd,700)};
+}
+function tryEnd(){const c=call;if(c?.ending&&!c.src.size)finish()}
+function cleanup(c){c.lock?.release().catch(()=>{});clearInterval(c.tick);c.mic?.getTracks().forEach(t=>t.stop());for(const x of[c.inCtx,c.outCtx])if(x&&x.state!="closed")x.close();if(c.ws&&c.ws.readyState<2)c.ws.close(1000)}
+function finish(error,badKey){const c=call;if(!c)return;call=null;cleanup(c);
+ state(c.ready?"কল শেষ":"কল শুরু হয়নি",c.ready?"AI কী লিখেছে, ‘কাজের খাতা’-য় দেখুন":"");msg(error);
+ $("setup").hidden=false;$("mute").hidden=true;$("mute").textContent="মাইক বন্ধ করুন";const b=$("call");b.textContent=c.ready?"আবার কল করুন":"কল শুরু করুন";b.className="btn go";if(badKey)$("key").focus()}
+$("call").onclick=()=>call?finish():($("clock").textContent="০০:০০",start());
+$("mute").onclick=()=>{if(!call)return;call.muted=!call.muted;$("mute").textContent=call.muted?"মাইক চালু করুন":"মাইক বন্ধ করুন";
+ if(call.muted&&call.ws.readyState==1)call.ws.send(JSON.stringify({realtimeInput:{audioStreamEnd:true}}))};
+
+/* ---- ভয়েসের ঢেউ: হলুদ = AI, সবুজ = আপনি ---- */
+const cv=$("wave"),g=cv.getContext("2d"),arr=new Uint8Array(128);
+(function draw(){requestAnimationFrame(draw);g.clearRect(0,0,760,184);
+ const c=call,ai=c?.src?.size&&c.outAn,an=ai?c.outAn:(c?.ready&&!c.muted?c.inAn:null);if(an)an.getByteFrequencyData(arr);else arr.fill(0);
+ g.fillStyle=ai?"#ffc83d":an?"#5fd0a5":"#3c5874";
+ for(let i=0;i<38;i++){const d=Math.abs(i-18.5),v=arr[2+Math.floor(d*2)]/255,h=Math.max(6,v*v*170*(1-d/26));g.beginPath();g.roundRect(i*20+5,92-h/2,10,h,5);g.fill()}})();
+drawShop();drawBook();
+</script>
+</body>
+</html>
