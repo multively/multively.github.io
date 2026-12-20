@@ -57,13 +57,18 @@ textarea,.field{width:100%;border:1px solid var(--line);border-radius:10px;paddi
 textarea{min-height:250px;resize:vertical}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 .ghost{background:#fff;border:1px solid var(--line);border-radius:999px;padding:8px 16px}
+.hv{background:#ecf7f2;border:1px solid #a9dcc5;border-radius:var(--r);padding:14px 16px;margin-bottom:18px}
+.hv h3{margin:0 0 4px}.hv .row2{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.hv .row2 .field{flex:1;min-width:220px}
+.hv .ok{color:#0b5d44;font-weight:600}.hv .bad{color:var(--stop);font-weight:600}
+.solid{background:#0b5d44;color:#fff;border:0;border-radius:999px;padding:8px 18px;font-weight:600}
+.tag{display:inline-block;margin-left:8px;font-size:13px;background:#0b5d44;color:#fff;border-radius:999px;padding:2px 10px;vertical-align:middle}
 @media(max-width:900px){main{grid-template-columns:1fr}.phone{position:static;height:auto;padding:18px 18px 20px;min-height:100svh}.phone select,.phone input[type=password]{font-size:17px;min-height:46px}.tabs{flex-wrap:nowrap}.tabs button{padding:8px 9px;font-size:16px;white-space:nowrap}canvas{height:76px}.work{padding:20px 16px 50px}.two{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
 <main>
 <section class="phone" aria-label="ফোন">
-  <div class="brand"><b>CallVely</b><span>পরীক্ষার ডেমো</span></div>
+  <div class="brand"><b>CallVely</b><span id="brandsub">পরীক্ষার ডেমো</span></div>
 
   <div id="setup">
     <div id="keybox">
@@ -111,7 +116,15 @@ textarea{min-height:250px;resize:vertical}
       <li>AI কথা বলার মাঝখানে কথা বলে উঠুন, সে থামে কি না দেখুন।</li></ul></div></div>
   <div id="p-book" hidden></div>
   <div id="p-shop" hidden>
-    <p class="empty">এটা নকল দোকান। এখানে যা বদলাবেন, পরের কলে AI সেটাই জানবে।</p>
+    <div class="hv">
+      <h3>HisabVely থেকে আসল দোকান আনুন</h3>
+      <p class="empty" style="margin:0">HisabVely → সেটিংস → CallVely থেকে চাবি তৈরি করে এখানে বসান। তাহলে AI আপনার আসল পণ্য, দাম, স্টক আর কাস্টমারের বাকি জানবে। চাবি দিয়ে শুধু পড়া হয়, HisabVely-তে কিছু বদলায় না।</p>
+      <div class="row2"><input class="field" id="hvkey" type="password" autocomplete="off" spellcheck="false" placeholder="cv_…" aria-label="HisabVely CallVely চাবি"><button class="solid" id="hvload">আনুন</button></div>
+      <label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input id="hvremember" type="checkbox"> এই ফোনে/কম্পিউটারে চাবি মনে রাখো</label>
+      <p id="hvstate" style="margin:8px 0 0" aria-live="polite"></p>
+      <p><button class="ghost" id="hvoff" hidden>নকল দোকানে ফিরুন</button></p>
+    </div>
+    <p class="empty" id="shopnote">এটা নকল দোকান। এখানে যা বদলাবেন, পরের কলে AI সেটাই জানবে।</p>
     <div class="two"><div><label for="sname">দোকানের নাম</label><input class="field" id="sname"></div><div><label for="maxd">সর্বোচ্চ ছাড় (%)</label><input class="field" id="maxd" type="number" min="0" max="90"></div></div>
     <h3 style="margin-top:20px">পণ্য</h3><div class="tablewrap"><table><thead><tr><th>নাম</th><th>একক</th><th>দাম (৳)</th><th>স্টক</th><th>বিবরণ</th></tr></thead><tbody id="prods"></tbody></table></div>
     <p><button class="ghost" id="addp">পণ্য যোগ করুন</button></p>
@@ -142,15 +155,17 @@ const fresh=()=>({
 পেমেন্ট: ক্যাশ অন ডেলিভারি, বিকাশ বা নগদ। ফোনে কখনো পিন বা OTP চাওয়া হয় না।
 ফেরত: পণ্যে সমস্যা থাকলে পাওয়ার ৩ দিনের মধ্যে জানাতে হবে। বদলে দেওয়া হয় বা টাকা ফেরত দেওয়া হয়।
 ছাড়: ২ কেজি বা তার বেশি গুড় নিলে ছাড় দেওয়া যায়।`});
-const customers=[
+const fakeCustomers=[
  {name:"রহিম উদ্দিন",tag:"পুরোনো",info:"পুরোনো কাস্টমার। এলাকা: মিরপুর ১০, ঢাকা। ১২ দিন আগে ১ কেজি খেজুরের ঝোলা গুড় নিয়েছেন (ডেলিভারি হয়েছে)। বাকি: ০ টাকা।",why:"আগের ঝোলা গুড় কেমন লেগেছে জানা, তারপর আগ্রহ থাকলে নতুন দানাদার গুড়ের কথা বলা।",orders:[]},
  {name:"সালমা বেগম",tag:"বাকি আছে",info:"নিয়মিত কাস্টমার। এলাকা: রংপুর সদর। বাকি: ১২৭০ টাকা, দেওয়ার কথা ছিল গত সপ্তাহে। একটি চলমান অর্ডার আছে।",why:"ভদ্রভাবে ১২৭০ টাকা বাকির কথা মনে করানো আর কবে দিতে পারবেন জেনে নেওয়া। চাপ দেওয়া যাবে না।",orders:[{id:"101",customer:"সালমা বেগম",item:"গাওয়া ঘি",qty:1,unit:"৫০০ গ্রাম",discount:0,delivery:120,total:970,address:"রংপুর সদর",status:"কুরিয়ারে আছে, আগামীকাল পৌঁছাবে",old:true}]},
  {name:"নতুন কাস্টমার",tag:"অচেনা",info:"নতুন নম্বর, আগে কিছু কেনেননি। নাম জানা নেই।",why:"অনলাইন ফর্মে দানাদার খেজুর গুড় নিয়ে জানতে চেয়েছিলেন, সেই প্রশ্নের উত্তর দেওয়া।",orders:[]}];
 
 let shop;try{shop=JSON.parse(store.get("shop"))}catch{} if(!shop||!Array.isArray(shop.products))shop=fresh();
-let log=[],orders=[],nextId=201,call=null;
-const saveShop=()=>store.set("shop",JSON.stringify(shop));
-customers.forEach((c,i)=>{const o=el("option",null,`${c.name}, ${c.tag}`);o.value=i;$("who").append(o)});
+let log=[],orders=[],nextId=201,call=null,real=null,fake=null;
+const saveShop=()=>{if(!real)store.set("shop",JSON.stringify(shop))}; // আসল দোকানের তথ্য ফোনে জমা রাখা হয় না
+let customers=fakeCustomers;
+function drawWho(){$("who").replaceChildren(...customers.map((c,i)=>{const o=el("option",null,`${c.name}, ${c.tag}`);o.value=i;return o}))}
+drawWho();
 $("key").value=store.get("key")||"";$("remember").checked=!!$("key").value;
 
 function drawShop(){
@@ -159,7 +174,9 @@ function drawShop(){
   for(const k of["name","unit","price","stock","note"]){const td=el("td"),i=el("input");i.value=p[k];i.setAttribute("aria-label",k);
    if(k=="price"||k=="stock"){i.type="number";i.min=0}
    if(k=="note")i.style.minWidth="240px";if(k=="name")i.style.minWidth="170px";
-   i.onchange=()=>{p[k]=i.type=="number"?Math.max(0,+i.value||0):i.value.trim();saveShop()};td.append(i);tr.append(td)}return tr}));
+   i.onchange=()=>{p[k]=i.type=="number"?Math.max(0,+i.value||0):i.value.trim();saveShop()};if(real)i.readOnly=true;td.append(i);tr.append(td)}return tr}));
+ $("sname").readOnly=!!real;$("addp").hidden=$("reset").hidden=!!real;
+ $("shopnote").textContent=real?"এগুলো HisabVely থেকে আসা আসল তথ্য (শুধু দেখার জন্য)। বদলাতে HisabVely-তে বদলান, তারপর আবার ‘আনুন’ চাপুন। সর্বোচ্চ ছাড় আর দোকানের নিয়ম এখানে লিখে দিতে পারেন।":"এটা নকল দোকান। এখানে যা বদলাবেন, পরের কলে AI সেটাই জানবে।";
 }
 $("sname").onchange=e=>{shop.name=e.target.value.trim();saveShop()};
 $("maxd").onchange=e=>{shop.maxd=Math.min(90,Math.max(0,+e.target.value||0));e.target.value=shop.maxd;saveShop()};
@@ -267,6 +284,49 @@ THIS CALL
 ${mode=="in"?`The customer called the shop. Greet them and let them speak, e.g. "আসসালামু আলাইকুম, ${shop.name} থেকে AI সহকারী বলছি, জি বলেন?" Do not bring up dues unless they ask.`:"You are calling the customer. Introduce yourself, ask if it is a good time to talk, then: "+c.why+" If they are busy, offer to call later."}
 Today: ${new Date().toLocaleString("en-GB",{timeZone:"Asia/Dhaka",dateStyle:"full",timeStyle:"short"})}.`;
 }
+
+/* ---- HisabVely সংযোগ: চাবি দিয়ে আসল দোকানের তথ্য শুধু পড়া ---- */
+const HV="https://hisabvely.com/api/callvely/v1/shop";
+const tk=n=>Math.round(Number(n)||0), bnTk=n=>bn(tk(n).toLocaleString("en-IN"));
+function fromHisabVely(d){
+ const lines=[d.shop.address?`ঠিকানা: ${d.shop.address}`:"",d.shop.phone?`দোকানের ফোন: ${d.shop.phone.replace(/^\+88/,"")}`:""].filter(Boolean).join("\n");
+ const keep=(real?.rules??"").trim()||`${lines}\nখোলা: (এখানে দোকান খোলার সময় লিখুন)\nডেলিভারি চার্জ: ঢাকার ভেতরে ৬০ টাকা, বাইরে ১২০ টাকা।\nপেমেন্ট: ক্যাশ অন ডেলিভারি, বিকাশ বা নগদ। ফোনে কখনো পিন বা OTP চাওয়া হয় না।\nফেরত: পণ্যে সমস্যা থাকলে পাওয়ার ৩ দিনের মধ্যে জানাতে হবে।`;
+ return{name:d.shop.name,maxd:real?.maxd??5,rules:keep,
+  products:d.products.map(p=>({name:p.name,unit:p.unit,price:tk(p.price),stock:Math.max(0,Math.floor(Number(p.stock)||0)),note:p.note||""}))};
+}
+function customersFrom(d){
+ const list=d.customers.map(c=>{const due=tk(c.due),last=c.recent.map(r=>`${r.date}: ${r.items||"পণ্য"} (মোট ${tk(r.total)} টাকা${tk(r.due)>0?`, এর মধ্যে বাকি ${tk(r.due)}`:""})`).join("; ");
+  return{name:c.name,tag:due>0?`বাকি ৳${bnTk(due)}`:"HisabVely",
+   info:`HisabVely-র কাস্টমার।${c.address?` এলাকা: ${c.address}।`:""}${c.phone?` ফোন: ${c.phone.replace(/^\+88/,"")}।`:""} মোট বাকি: ${due} টাকা।${last?` শেষের কেনাকাটা: ${last}।`:" আগের কেনাকাটার তথ্য নেই।"}`,
+   why:due>0?`ভদ্রভাবে ${due} টাকা বাকির কথা মনে করিয়ে দিন এবং কবে দিতে পারবেন জেনে নিন (save_note দিয়ে লিখে রাখুন)। চাপ দেবেন না।`:"খোঁজ নিন আগের পণ্য কেমন লেগেছে, আর নতুন কিছু লাগবে কি না।",
+   orders:[]}});
+ return[...list,{name:"নতুন কাস্টমার",tag:"অচেনা",info:"নতুন নম্বর, আগে কিছু কেনেননি। নাম জানা নেই।",why:"দোকানের পণ্যের খবর দিন, কিছু লাগবে কি না জিজ্ঞেস করুন।",orders:[]}];
+}
+function hvState(t,bad){const p=$("hvstate");p.textContent=t;p.className=bad?"bad":"ok"}
+async function loadHisabVely(){
+ const key=$("hvkey").value.trim();
+ if(!/^cv_/.test(key)){hvState("চাবিটা ঠিক নেই। HisabVely-র সেটিংস → CallVely থেকে কপি করে বসান।",true);return}
+ if(call){hvState("কল চলার সময় দোকান বদলানো যায় না। আগে কল কাটুন।",true);return}
+ hvState("আনা হচ্ছে…");$("hvload").disabled=true;
+ try{
+  const r=await fetch(HV,{headers:{Authorization:"Bearer "+key},cache:"no-store"});
+  if(r.status==401){hvState("চাবি কাজ করছে না। হয়তো বন্ধ করা হয়েছে বা নতুন চাবি তৈরি হয়েছে। HisabVely থেকে নতুন চাবি নিন।",true);return}
+  if(r.status==429){hvState("একটু বেশি বার চাওয়া হয়েছে। এক মিনিট পরে আবার চেষ্টা করুন।",true);return}
+  if(!r.ok)throw new Error("HTTP "+r.status);
+  const d=await r.json();
+  store.set("hvkey",$("hvremember").checked?key:null);
+  if(!real)fake=shop;
+  real=fromHisabVely(d);shop=real;customers=customersFrom(d);
+  drawWho();drawShop();$("hvoff").hidden=false;$("brandsub").replaceChildren(document.createTextNode(d.shop.name),el("span","tag","HisabVely"));
+  hvState(`যুক্ত হয়েছে: ${d.shop.name} · ${bn(d.products.length)}টি পণ্য · ${bn(d.customers.length)} জন কাস্টমার। পরের কলে AI এগুলোই জানবে।`);
+ }catch(e){hvState("HisabVely-র সাথে যোগাযোগ হয়নি। ইন্টারনেট দেখে আবার চেষ্টা করুন।",true);console.warn(e)}
+ finally{$("hvload").disabled=false}
+}
+$("hvload").onclick=loadHisabVely;
+$("hvkey").onkeydown=e=>{if(e.key=="Enter")loadHisabVely()};
+$("hvoff").onclick=()=>{if(call)return;real=null;shop=fake||fresh();customers=fakeCustomers;drawWho();drawShop();$("hvoff").hidden=true;$("brandsub").textContent="পরীক্ষার ডেমো";hvState("")};
+$("hvkey").value=store.get("hvkey")||"";$("hvremember").checked=!!$("hvkey").value;
+if($("hvkey").value)loadHisabVely();
 
 /* ---- কথাবার্তার লেখা ---- */
 let lastB=null;
