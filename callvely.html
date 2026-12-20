@@ -118,7 +118,7 @@ textarea{min-height:250px;resize:vertical}
   <div id="p-shop" hidden>
     <div class="hv">
       <h3>HisabVely থেকে আসল দোকান আনুন</h3>
-      <p class="empty" style="margin:0">HisabVely → সেটিংস → CallVely থেকে চাবি তৈরি করে এখানে বসান। তাহলে AI আপনার আসল পণ্য, দাম, স্টক আর কাস্টমারের বাকি জানবে। চাবি দিয়ে শুধু পড়া হয়, HisabVely-তে কিছু বদলায় না।</p>
+      <p class="empty" style="margin:0">HisabVely → সেটিংস → CallVely থেকে চাবি তৈরি করে এখানে বসান। তাহলে AI আপনার আসল পণ্য, দাম, স্টক আর কাস্টমারের বাকি জানবে। কলে AI-এর নেওয়া অর্ডার, অভিযোগ, নোট আর কল-ব্যাক HisabVely-র "CallVely-র কাজ" পাতায় জমা হয়; অর্ডার শুধু অপেক্ষায় থাকে, স্টক কমে না।</p>
       <div class="row2"><input class="field" id="hvkey" type="password" autocomplete="off" spellcheck="false" placeholder="cv_…" aria-label="HisabVely CallVely চাবি"><button class="solid" id="hvload">আনুন</button></div>
       <label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input id="hvremember" type="checkbox"> এই ফোনে/কম্পিউটারে চাবি মনে রাখো</label>
       <p id="hvstate" style="margin:8px 0 0" aria-live="polite"></p>
@@ -161,7 +161,7 @@ const fakeCustomers=[
  {name:"নতুন কাস্টমার",tag:"অচেনা",info:"নতুন নম্বর, আগে কিছু কেনেননি। নাম জানা নেই।",why:"অনলাইন ফর্মে দানাদার খেজুর গুড় নিয়ে জানতে চেয়েছিলেন, সেই প্রশ্নের উত্তর দেওয়া।",orders:[]}];
 
 let shop;try{shop=JSON.parse(store.get("shop"))}catch{} if(!shop||!Array.isArray(shop.products))shop=fresh();
-let log=[],orders=[],nextId=201,call=null,real=null,fake=null;
+let log=[],orders=[],nextId=201,call=null,real=null,fake=null,hvKey=null,hvSeq=0;
 const saveShop=()=>{if(!real)store.set("shop",JSON.stringify(shop))}; // আসল দোকানের তথ্য ফোনে জমা রাখা হয় না
 let customers=fakeCustomers;
 function drawWho(){$("who").replaceChildren(...customers.map((c,i)=>{const o=el("option",null,`${c.name}, ${c.tag}`);o.value=i;return o}))}
@@ -224,20 +224,24 @@ function deliveryRule(){ // দোকানের নিয়মের লে�
 }
 function run(name,a){
  const who=call.cust.name;
- const add=(type,text)=>{log.push({type,who,text});act(`${type}: ${text}`);drawBook();return{result:"saved"}};
+ const add=(type,text,task)=>{log.push({type,who,text});act(`${type}: ${text}`);drawBook();if(task)toHV(task,type);return{result:"saved"}};
  switch(name){
   case"price_quote":{const q=quote(a);return q.error?q:{product:q.p.name,goods_price:q.goods,delivery:q.delivery,total_taka:q.total}}
   case"create_order":{const q=quote(a);if(q.error)return q;if(!norm(a.address)||!norm(a.customer_name))return{error:"Name and address are required."};
    q.p.stock-=q.n;saveShop();drawShop();
    const o={id:String(nextId++),customer:a.customer_name,item:q.p.name,qty:q.n,unit:q.p.unit,discount:q.d,delivery:q.delivery,total:q.total,address:a.address,status:"নতুন"};orders.push(o);
-   act(`অর্ডার ${bn(o.id)} লেখা হলো: ${o.item} × ${bn(o.qty)}, মোট ৳${bn(o.total)}`);drawBook();return{result:"order saved",order_id:o.id,total_taka:o.total}}
+   act(`অর্ডার ${bn(o.id)} লেখা হলো: ${o.item} × ${bn(o.qty)}, মোট ৳${bn(o.total)}`);drawBook();
+   if(q.p.id)toHV({kind:"order",callerName:a.customer_name,order:{items:[{productId:q.p.id,qty:q.n}],discountPercent:q.d,deliveryCharge:q.delivery,address:a.address}},"অর্ডার");
+   return{result:"order saved",order_id:o.id,total_taka:o.total}}
   case"cancel_order":{const id=String(a.order_id).replace(/[০-৯]/g,c=>"০১২৩৪৫৬৭৮৯".indexOf(c)).replace(/\D/g,""),o=orders.find(o=>o.id===id&&(o.call===call.id||!o.old));
    if(call.cust.orders.some(o=>o.id===id))return{error:"Already with the courier; cannot cancel by phone. Offer a callback from a human."};
    if(!o)return{error:"Order not found."};if(o.status=="বাতিল")return{error:"Already cancelled."};
-   o.status="বাতিল";const p=shop.products.find(p=>p.name===o.item);if(p){p.stock+=o.qty;saveShop();drawShop()}act(`অর্ডার ${bn(id)} বাতিল হলো`);drawBook();return{result:"cancelled"}}
-  case"save_complaint":return add("অভিযোগ",a.details);
-  case"save_note":return add("নোট",a.details);
-  case"schedule_callback":return add("মানুষ কল দেবে",`${a.when}: ${a.reason}`);
+   o.status="বাতিল";const p=shop.products.find(p=>p.name===o.item);if(p){p.stock+=o.qty;saveShop();drawShop()}act(`অর্ডার ${bn(id)} বাতিল হলো`);drawBook();
+   toHV({kind:"note",details:`কাস্টমার এই কলের অর্ডারটা বাতিল করতে বলেছেন: ${o.item} × ${o.qty}, মোট ${o.total} টাকা।${a.reason?" কারণ: "+a.reason:""}`},"অর্ডার বাতিলের নোট");
+   return{result:"cancelled"}}
+  case"save_complaint":return add("অভিযোগ",a.details,{kind:"complaint",details:a.details});
+  case"save_note":return add("নোট",a.details,{kind:"note",details:a.details});
+  case"schedule_callback":return add("মানুষ কল দেবে",`${a.when}: ${a.reason}`,{kind:"callback",details:a.reason,callbackWhen:a.when});
   case"end_call":call.ending=true;setTimeout(tryEnd,1500);return{result:"ok"};
   default:return{error:"Unknown action"};
  }
@@ -292,11 +296,11 @@ function fromHisabVely(d){
  const lines=[d.shop.address?`ঠিকানা: ${d.shop.address}`:"",d.shop.phone?`দোকানের ফোন: ${d.shop.phone.replace(/^\+88/,"")}`:""].filter(Boolean).join("\n");
  const keep=(real?.rules??"").trim()||`${lines}\nখোলা: (এখানে দোকান খোলার সময় লিখুন)\nডেলিভারি চার্জ: ঢাকার ভেতরে ৬০ টাকা, বাইরে ১২০ টাকা।\nপেমেন্ট: ক্যাশ অন ডেলিভারি, বিকাশ বা নগদ। ফোনে কখনো পিন বা OTP চাওয়া হয় না।\nফেরত: পণ্যে সমস্যা থাকলে পাওয়ার ৩ দিনের মধ্যে জানাতে হবে।`;
  return{name:d.shop.name,maxd:real?.maxd??5,rules:keep,
-  products:d.products.map(p=>({name:p.name,unit:p.unit,price:tk(p.price),stock:Math.max(0,Math.floor(Number(p.stock)||0)),note:p.note||""}))};
+  products:d.products.map(p=>({id:p.id,name:p.name,unit:p.unit,price:tk(p.price),stock:Math.max(0,Math.floor(Number(p.stock)||0)),note:p.note||""}))};
 }
 function customersFrom(d){
  const list=d.customers.map(c=>{const due=tk(c.due),last=c.recent.map(r=>`${r.date}: ${r.items||"পণ্য"} (মোট ${tk(r.total)} টাকা${tk(r.due)>0?`, এর মধ্যে বাকি ${tk(r.due)}`:""})`).join("; ");
-  return{name:c.name,tag:due>0?`বাকি ৳${bnTk(due)}`:"HisabVely",
+  return{id:c.id,name:c.name,tag:due>0?`বাকি ৳${bnTk(due)}`:"HisabVely",
    info:`HisabVely-র কাস্টমার।${c.address?` এলাকা: ${c.address}।`:""}${c.phone?` ফোন: ${c.phone.replace(/^\+88/,"")}।`:""} মোট বাকি: ${due} টাকা।${last?` শেষের কেনাকাটা: ${last}।`:" আগের কেনাকাটার তথ্য নেই।"}`,
    why:due>0?`ভদ্রভাবে ${due} টাকা বাকির কথা মনে করিয়ে দিন এবং কবে দিতে পারবেন জেনে নিন (save_note দিয়ে লিখে রাখুন)। চাপ দেবেন না।`:"খোঁজ নিন আগের পণ্য কেমন লেগেছে, আর নতুন কিছু লাগবে কি না।",
    orders:[]}});
@@ -316,7 +320,7 @@ async function loadHisabVely(){
   const d=await r.json();
   store.set("hvkey",$("hvremember").checked?key:null);
   if(!real)fake=shop;
-  real=fromHisabVely(d);shop=real;customers=customersFrom(d);
+  real=fromHisabVely(d);shop=real;customers=customersFrom(d);hvKey=key;
   drawWho();drawShop();$("hvoff").hidden=false;$("brandsub").replaceChildren(document.createTextNode(d.shop.name),el("span","tag","HisabVely"));
   hvState(`যুক্ত হয়েছে: ${d.shop.name} · ${bn(d.products.length)}টি পণ্য · ${bn(d.customers.length)} জন কাস্টমার। পরের কলে AI এগুলোই জানবে।`);
  }catch(e){hvState("HisabVely-র সাথে যোগাযোগ হয়নি। ইন্টারনেট দেখে আবার চেষ্টা করুন।",true);console.warn(e)}
@@ -324,9 +328,23 @@ async function loadHisabVely(){
 }
 $("hvload").onclick=loadHisabVely;
 $("hvkey").onkeydown=e=>{if(e.key=="Enter")loadHisabVely()};
-$("hvoff").onclick=()=>{if(call)return;real=null;shop=fake||fresh();customers=fakeCustomers;drawWho();drawShop();$("hvoff").hidden=true;$("brandsub").textContent="পরীক্ষার ডেমো";hvState("")};
+$("hvoff").onclick=()=>{if(call)return;real=null;hvKey=null;shop=fake||fresh();customers=fakeCustomers;drawWho();drawShop();$("hvoff").hidden=true;$("brandsub").textContent="পরীক্ষার ডেমো";hvState("")};
 $("hvkey").value=store.get("hvkey")||"";$("hvremember").checked=!!$("hvkey").value;
 if($("hvkey").value)loadHisabVely();
+
+/* AI-এর লেখা কাজ (অর্ডার, অভিযোগ, নোট, কল-ব্যাক) আসল দোকানে HisabVely-তে জমা দেওয়া। অর্ডার সেখানে শুধু অপেক্ষায় থাকে। */
+const HVT="https://hisabvely.com/api/callvely/v1/tasks";
+function toHV(task,label){
+ if(!real||!hvKey||!call)return;
+ const body={...task,ref:`${call.id}-${++hvSeq}`,customerId:call.cust.id||null,callerName:task.callerName||null};
+ const send=(n)=>fetch(HVT,{method:"POST",headers:{Authorization:"Bearer "+hvKey,"Content-Type":"application/json"},body:JSON.stringify(body)})
+  .then(async r=>{
+   if(r.ok){const d=await r.json().catch(()=>({}));act(`✓ HisabVely-তে জমা হলো: ${label}${task.kind=="order"&&d.total?` (মোট ৳${bnTk(d.total)})`:""}`);return}
+   const c=(await r.json().catch(()=>({}))).code;
+   act(`✗ HisabVely-তে জমা হয়নি (${label}): `+(c=="badKey"?"চাবি কাজ করছে না।":c=="tooMany"?"আজকের সীমা শেষ বা খুব দ্রুত পাঠানো হচ্ছে।":c=="productNotFound"?"পণ্যটা HisabVely-তে পাওয়া যায়নি।":"তথ্য ঠিক নেই।"))})
+  .catch(()=>{if(n<2)setTimeout(()=>send(n+1),3000);else act(`✗ HisabVely-তে জমা হয়নি (${label}): ইন্টারনেট সংযোগ নেই।`)});
+ send(0);
+}
 
 /* ---- কথাবার্তার লেখা ---- */
 let lastB=null;
