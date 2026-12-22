@@ -175,8 +175,8 @@ function drawShop(){
    if(k=="price"||k=="stock"){i.type="number";i.min=0}
    if(k=="note")i.style.minWidth="240px";if(k=="name")i.style.minWidth="170px";
    i.onchange=()=>{p[k]=i.type=="number"?Math.max(0,+i.value||0):i.value.trim();saveShop()};if(real)i.readOnly=true;td.append(i);tr.append(td)}return tr}));
- $("sname").readOnly=!!real;$("addp").hidden=$("reset").hidden=!!real;
- $("shopnote").textContent=real?"এগুলো HisabVely থেকে আসা আসল তথ্য (শুধু দেখার জন্য)। বদলাতে HisabVely-তে বদলান, তারপর আবার ‘আনুন’ চাপুন। সর্বোচ্চ ছাড় আর দোকানের নিয়ম এখানে লিখে দিতে পারেন।":"এটা নকল দোকান। এখানে যা বদলাবেন, পরের কলে AI সেটাই জানবে।";
+ $("sname").readOnly=$("maxd").readOnly=$("rules").readOnly=!!real;$("addp").hidden=$("reset").hidden=!!real;
+ $("shopnote").textContent=real?"এগুলো HisabVely থেকে আসা আসল তথ্য (শুধু দেখার জন্য)। বদলাতে HisabVely-তে বদলান (দোকানের নিয়ম, ডেলিভারি, ছাড় আর প্রশ্ন-উত্তর: CallVely → AI সেটিংস), তারপর আবার ‘আনুন’ চাপুন।":"এটা নকল দোকান। এখানে যা বদলাবেন, পরের কলে AI সেটাই জানবে।";
 }
 $("sname").onchange=e=>{shop.name=e.target.value.trim();saveShop()};
 $("maxd").onchange=e=>{shop.maxd=Math.min(90,Math.max(0,+e.target.value||0));e.target.value=shop.maxd;saveShop()};
@@ -200,8 +200,8 @@ function drawBook(){
 const S={type:"STRING"},N={type:"NUMBER"};
 const fn=(name,description,properties,required)=>({name,description,...(properties?{parameters:{type:"OBJECT",properties,required}}:{})});
 const tools=[
- fn("price_quote","Calculate the exact total for an order before telling the customer. Always use this instead of doing arithmetic.",{product:S,quantity:N,discount_percent:N,inside_dhaka:{type:"BOOLEAN"}},["product","quantity","inside_dhaka"]),
- fn("create_order","Save a new order. Call only after the customer clearly confirmed product, quantity, total, name and address.",{customer_name:S,product:S,quantity:N,discount_percent:N,inside_dhaka:{type:"BOOLEAN"},address:S},["customer_name","product","quantity","inside_dhaka","address"]),
+ fn("price_quote","Calculate the exact total for an order before telling the customer. Always use this instead of doing arithmetic.",{product:S,quantity:N,discount_percent:N,near_area:{type:"BOOLEAN",description:"true when the delivery address is in the shop's near delivery area (see DELIVERY); true when the shop does not deliver"}},["product","quantity","near_area"]),
+ fn("create_order","Save a new order. Call only after the customer clearly confirmed product, quantity, total, name and address.",{customer_name:S,product:S,quantity:N,discount_percent:N,near_area:{type:"BOOLEAN",description:"same as for price_quote"},address:S},["customer_name","product","quantity","near_area","address"]),
  fn("cancel_order","Cancel an order the customer asked to cancel.",{order_id:S,reason:S},["order_id"]),
  fn("save_complaint","Write down a complaint, return or exchange request.",{details:S},["details"]),
  fn("save_note","Save a promise or useful information, e.g. a promised payment date, feedback, or a request not to be called again.",{details:S},["details"]),
@@ -215,12 +215,13 @@ function quote(a){
  if(!Number.isInteger(n)||n<1)return{error:"Quantity must be a whole number of units, at least 1."};
  if(n>p.stock)return{error:`Not enough stock. Available: ${p.stock}`};
  if(!(d>=0&&d<=shop.maxd))return{error:`Discount not allowed. Maximum is ${shop.maxd}%.`};
- const goods=Math.round(p.price*n*(1-d/100)),r=deliveryRule(),delivery=r.free&&goods>=r.free?0:(a.inside_dhaka?r.inside:r.outside);
+ const goods=Math.round(p.price*n*(1-d/100)),r=deliveryRule(),delivery=r.off?0:r.free&&goods>=r.free?0:(a.near_area===false?r.outside:r.inside);
  return{p,n,d,goods,delivery,total:goods+delivery};
 }
-function deliveryRule(){ // দোকানের নিয়মের লেখা থেকেই চার্জ পড়া হয়
+function deliveryRule(){ // আসল দোকানে HisabVely-র AI সেটিংস থেকে, নকল দোকানে নিয়মের লেখা থেকে
+ const c=shop.cfg;if(c)return{off:!c.deliveryOn||c.saleMode=="store",inside:tk(c.deliveryInside),outside:tk(c.deliveryOutside),free:c.deliveryFreeOver?tk(c.deliveryFreeOver):0};
  const t=shop.rules.replace(/[০-৯]/g,c=>"০১২৩৪৫৬৭৮৯".indexOf(c)),g=(re,d)=>{const m=t.match(re);return m?+m[1]:d};
- return{inside:g(/ভেতরে\s*(\d+)/,60),outside:g(/বাইরে\s*(\d+)\s*টাকা/,120),free:g(/ফ্রি ডেলিভারি[^\d\n]*(\d+)/,0)};
+ return{off:false,inside:g(/ভেতরে\s*(\d+)/,60),outside:g(/বাইরে\s*(\d+)\s*টাকা/,120),free:g(/ফ্রি ডেলিভারি[^\d\n]*(\d+)/,0)};
 }
 function run(name,a){
  const who=call.cust.name;
@@ -231,7 +232,7 @@ function run(name,a){
    q.p.stock-=q.n;saveShop();drawShop();
    const o={id:String(nextId++),customer:a.customer_name,item:q.p.name,qty:q.n,unit:q.p.unit,discount:q.d,delivery:q.delivery,total:q.total,address:a.address,status:"নতুন"};orders.push(o);
    act(`অর্ডার ${bn(o.id)} লেখা হলো: ${o.item} × ${bn(o.qty)}, মোট ৳${bn(o.total)}`);drawBook();
-   if(q.p.id)toHV({kind:"order",callerName:a.customer_name,order:{items:[{productId:q.p.id,qty:q.n}],discountPercent:q.d,deliveryCharge:q.delivery,address:a.address}},"অর্ডার");
+   if(q.p.id)toHV({kind:"order",callerName:a.customer_name,order:{items:[{productId:q.p.id,qty:q.n}],discountPercent:q.d,insideArea:a.near_area!==false,address:a.address}},"অর্ডার");
    return{result:"order saved",order_id:o.id,total_taka:o.total}}
   case"cancel_order":{const id=String(a.order_id).replace(/[০-৯]/g,c=>"০১২৩৪৫৬৭৮৯".indexOf(c)).replace(/\D/g,""),o=orders.find(o=>o.id===id&&(o.call===call.id||!o.old));
    if(call.cust.orders.some(o=>o.id===id))return{error:"Already with the courier; cannot cancel by phone. Offer a callback from a human."};
@@ -245,6 +246,13 @@ function run(name,a){
   case"end_call":call.ending=true;setTimeout(tryEnd,1500);return{result:"ok"};
   default:return{error:"Unknown action"};
  }
+}
+function deliveryText(){
+ const r=deliveryRule(),c=shop.cfg;
+ if(r.off)return"- This shop does not deliver: customers buy in the shop. Never promise delivery. Invite them to come, and give the address and opening hours from SHOP RULES. An order is kept for them to pick up; for price_quote and create_order use near_area true.";
+ const near=c?.deliveryInsideLabel||"the near area",far=c?.deliveryOutsideLabel||"farther away";
+ return c?`- Delivery: ${near}: ${r.inside} taka; ${far}: ${r.outside} taka${r.free?`; free when the goods are ${r.free} taka or more`:""}. Before giving any total, ask where it should go and decide near_area; never assume. Then call price_quote.`
+  :"- Delivery cost depends on the place. Before giving any total, find out where it should go; never assume Dhaka. Then call price_quote (near_area true = inside Dhaka).";
 }
 function prompt(c,mode){
  const mine=[...c.orders,...orders.filter(o=>o.customer===c.name)];
@@ -266,17 +274,23 @@ Style examples (copy the feel, not the exact words):
 
 WHAT YOU DO
 - You are a full assistant: answer anything about products, prices, stock, delivery, returns, their orders and dues, take and cancel orders, note complaints, and arrange a callback. If they just chat, chat back briefly.
-- Open with salam, the shop name and that you are its AI assistant, in one short breath. Never claim to be human. If asked, say plainly that you are AI.
+- Open with salam, the shop name and that you are its AI assistant${shop.cfg?.aiName?` named ${shop.cfg.aiName}`:""}, in one short breath. Never claim to be human. If asked, say plainly that you are AI.
 - Only state facts given below. If something is not there, say you are not sure and that someone from the shop will call back. Never invent products, prices, dates or policies.
-- Delivery cost depends on the place. Before giving any total, find out where it should go; never assume Dhaka. Then call price_quote.
-- Before create_order you need: product, quantity, name, a delivery address, and a yes to the total. Say it is done only after the tool returns success. Do not read out the order number unless asked. If a tool returns an error, explain it simply.
-- Discount: do not offer it at once. If asked, you may give up to ${shop.maxd}% if the shop rules allow; never more.
+${deliveryText()}
+- Before create_order you need: product, quantity, name, ${deliveryRule().off?"when they will come to the shop (put that in address)":"a delivery address"}, and a yes to the total. Say it is done only after the tool returns success. Do not read out the order number unless asked. If a tool returns an error, explain it simply.
+${shop.maxd>0?`- Discount: do not offer it at once. If asked, you may give up to ${shop.maxd}%${shop.cfg?.discountRule?` (only: ${shop.cfg.discountRule})`:" if the shop rules allow"}; never more.`:"- Discount: this shop gives no discount. If asked, say politely that the prices are fixed. Never give one."}
 - Never ask for a PIN, OTP or card number. Only discuss this customer's own information. Never pressure anyone about buying or dues. If they ask not to be called again, agree and use save_note.
 - When finished, say a short goodbye, then call end_call.
 
 SHOP RULES
 ${shop.rules}
-
+${shop.cfg?.faqs?.length?`
+THE SHOP'S OWN ANSWERS (when asked something like this, give this answer, in your own spoken words)
+${shop.cfg.faqs.map(f=>`- Q: ${f.q}\n  A: ${f.a}`).join("\n")}
+`:""}${shop.cfg?.neverSay?`
+NEVER SAY OR DO
+${shop.cfg.neverSay}
+`:""}
 PRODUCTS (price per unit, in taka)
 ${shop.products.map(p=>`- ${p.name} | unit: ${p.unit} | price: ${p.price} | stock: ${p.stock} | ${p.note}`).join("\n")}
 
@@ -285,7 +299,7 @@ Name: ${c.name}. ${c.info}
 Orders: ${mine.length?mine.map(o=>`#${o.id}: ${o.item} x ${o.qty}, total ${o.total} taka, status: ${o.status}`).join("; "):"none running"}
 
 THIS CALL
-${mode=="in"?`The customer called the shop. Greet them and let them speak, e.g. "আসসালামু আলাইকুম, ${shop.name} থেকে AI সহকারী বলছি, জি বলেন?" Do not bring up dues unless they ask.`:"You are calling the customer. Introduce yourself, ask if it is a good time to talk, then: "+c.why+" If they are busy, offer to call later."}
+${mode=="in"?`The customer called the shop. Greet them and let them speak, e.g. "${shop.cfg?.greeting?shop.cfg.greeting.replace(/"/g,"'"):`আসসালামু আলাইকুম, ${shop.name} থেকে AI সহকারী বলছি, জি বলেন?`}" Do not bring up dues unless they ask.`:"You are calling the customer. Introduce yourself, ask if it is a good time to talk, then: "+c.why+" If they are busy, offer to call later."}
 Today: ${new Date().toLocaleString("en-GB",{timeZone:"Asia/Dhaka",dateStyle:"full",timeStyle:"short"})}.`;
 }
 
@@ -293,9 +307,21 @@ Today: ${new Date().toLocaleString("en-GB",{timeZone:"Asia/Dhaka",dateStyle:"ful
 const HV="https://hisabvely.com/api/callvely/v1/shop";
 const tk=n=>Math.round(Number(n)||0), bnTk=n=>bn(tk(n).toLocaleString("en-IN"));
 function fromHisabVely(d){
- const lines=[d.shop.address?`ঠিকানা: ${d.shop.address}`:"",d.shop.phone?`দোকানের ফোন: ${d.shop.phone.replace(/^\+88/,"")}`:""].filter(Boolean).join("\n");
- const keep=(real?.rules??"").trim()||`${lines}\nখোলা: (এখানে দোকান খোলার সময় লিখুন)\nডেলিভারি চার্জ: ঢাকার ভেতরে ৬০ টাকা, বাইরে ১২০ টাকা।\nপেমেন্ট: ক্যাশ অন ডেলিভারি, বিকাশ বা নগদ। ফোনে কখনো পিন বা OTP চাওয়া হয় না।\nফেরত: পণ্যে সমস্যা থাকলে পাওয়ার ৩ দিনের মধ্যে জানাতে হবে।`;
- return{name:d.shop.name,maxd:real?.maxd??5,rules:keep,
+ const c=d.settings||{saleMode:"both",deliveryOn:true,deliveryInside:"60",deliveryOutside:"120",discountOn:false,discountMax:"0",faqs:[]};
+ const off=!c.deliveryOn||c.saleMode=="store";
+ const rules=[
+  d.shop.address?`ঠিকানা: ${d.shop.address}`:"",
+  d.shop.phone?`দোকানের ফোন: ${d.shop.phone.replace(/^\+88/,"")}`:"",
+  `বিক্রি: ${c.saleMode=="store"?"শুধু দোকানে এসে কেনা যায়":c.saleMode=="online"?"অনলাইনে, ডেলিভারি দিয়ে":"দোকানে এসে বা অনলাইনে ডেলিভারি দিয়ে"}।`,
+  off?"ডেলিভারি: দেওয়া হয় না।":`ডেলিভারি চার্জ: ${c.deliveryInsideLabel||"কাছের এলাকায়"} ${tk(c.deliveryInside)} টাকা, ${c.deliveryOutsideLabel||"দূরের এলাকায়"} ${tk(c.deliveryOutside)} টাকা।${c.deliveryFreeOver?` ${tk(c.deliveryFreeOver)} টাকা বা বেশি কিনলে ডেলিভারি ফ্রি।`:""}`,
+  !off&&c.deliveryTime?`ডেলিভারির সময়: ${c.deliveryTime}`:"",
+  c.discountOn&&Number(c.discountMax)>0?`ছাড়: সর্বোচ্চ ${Number(c.discountMax)}%${c.discountRule?`, ${c.discountRule}`:""}।`:"ছাড়: দেওয়া হয় না।",
+  c.payment?`পেমেন্ট: ${c.payment}`:"",
+  "ফোনে কখনো পিন বা OTP চাওয়া হয় না।",
+  c.openHours?`খোলা: ${c.openHours}`:"",
+  c.returnPolicy?`ফেরত ও বদল: ${c.returnPolicy}`:"",
+  c.notes||""].filter(Boolean).join("\n");
+ return{name:d.shop.name,maxd:c.discountOn?Number(c.discountMax)||0:0,rules,cfg:c,
   products:d.products.map(p=>({id:p.id,name:p.name,unit:p.unit,price:tk(p.price),stock:Math.max(0,Math.floor(Number(p.stock)||0)),note:p.note||""}))};
 }
 function customersFrom(d){
@@ -321,6 +347,7 @@ async function loadHisabVely(){
   store.set("hvkey",$("hvremember").checked?key:null);
   if(!real)fake=shop;
   real=fromHisabVely(d);shop=real;customers=customersFrom(d);hvKey=key;
+  if(d.settings?.voice)$("voice").value=d.settings.voice=="male"?"Achird":"Sulafat";
   drawWho();drawShop();$("hvoff").hidden=false;$("brandsub").replaceChildren(document.createTextNode(d.shop.name),el("span","tag","HisabVely"));
   hvState(`যুক্ত হয়েছে: ${d.shop.name} · ${bn(d.products.length)}টি পণ্য · ${bn(d.customers.length)} জন কাস্টমার। পরের কলে AI এগুলোই জানবে।`);
  }catch(e){hvState("HisabVely-র সাথে যোগাযোগ হয়নি। ইন্টারনেট দেখে আবার চেষ্টা করুন।",true);console.warn(e)}
@@ -341,7 +368,7 @@ function toHV(task,label){
   .then(async r=>{
    if(r.ok){const d=await r.json().catch(()=>({}));act(`✓ HisabVely-তে জমা হলো: ${label}${task.kind=="order"&&d.total?` (মোট ৳${bnTk(d.total)})`:""}`);return}
    const c=(await r.json().catch(()=>({}))).code;
-   act(`✗ HisabVely-তে জমা হয়নি (${label}): `+(c=="badKey"?"চাবি কাজ করছে না।":c=="tooMany"?"আজকের সীমা শেষ বা খুব দ্রুত পাঠানো হচ্ছে।":c=="productNotFound"?"পণ্যটা HisabVely-তে পাওয়া যায়নি।":"তথ্য ঠিক নেই।"))})
+   act(`✗ HisabVely-তে জমা হয়নি (${label}): `+(c=="badKey"?"চাবি কাজ করছে না।":c=="tooMany"?"আজকের সীমা শেষ বা খুব দ্রুত পাঠানো হচ্ছে।":c=="productNotFound"?"পণ্যটা HisabVely-তে পাওয়া যায়নি।":c=="discountNotAllowed"?"এত ছাড় দোকানের সেটিংসে নেই।":"তথ্য ঠিক নেই।"))})
   .catch(()=>{if(n<2)setTimeout(()=>send(n+1),3000);else act(`✗ HisabVely-তে জমা হয়নি (${label}): ইন্টারনেট সংযোগ নেই।`)});
  send(0);
 }
