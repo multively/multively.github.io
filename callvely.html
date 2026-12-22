@@ -257,7 +257,7 @@ function shopContact(){
  return`
 SHOP ADDRESS AND PHONE (from the shop's account)
 - If asked where the shop is or for its address: ${c.address?`"${c.address}". Say it as written; add nothing.`:"the shop has not given its address here; say someone from the shop will let them know, and call not_sure."}
-- If asked for the shop's phone number: ${c.phone?`${c.phone} (say it slowly, digit by digit: ${digits(c.phone)}). Offer to say it again.`:"the shop has not given a number here; say someone from the shop will let them know, and call not_sure."}`;
+- If asked for the shop's phone number: ${c.phone?`say exactly these Bangla words, slowly, in small groups: "${digits(c.phone)}". Never say the digits in English. Offer to say it again.`:"the shop has not given a number here; say someone from the shop will let them know, and call not_sure."}`;
 }
 function deliveryText(){
  const r=deliveryRule(),c=shop.cfg;
@@ -289,7 +289,7 @@ Style examples (copy the feel, not the exact words):
 - Do not end your replies with "জি বলেন" or a question every time. Most replies simply end after the answer; ask a question only when you really need something, and say "জি বলেন" at most once in a call.
 - If the customer says your voice changed or sounds different, do not deny it: say sorry in a few words, say it is a technical problem with the line, and carry on.
 - If they ask something you already answered, answer again in a few words without the extra questions. Never ask the same question twice in a row; if they skip your question, answer them and ask it again only later, once.
-- Say numbers as spoken Bangla words. If you did not hear clearly, ask again casually: "সরি, আরেকবার বলবেন?" If interrupted, stop and respond to that.
+- Say every number (prices, quantities, phone numbers) as spoken Bangla words, never in English. If you did not hear clearly, ask again casually: "সরি, আরেকবার বলবেন?" If interrupted, stop and respond to that.
 
 WHAT YOU DO
 - You are a full assistant: answer anything about products, prices, stock, delivery, returns, their orders and dues, take and cancel orders, note complaints, and arrange a callback. If they just chat, chat back briefly.
@@ -407,7 +407,7 @@ function state(a,b){$("state").textContent=a;$("sub").textContent=b||""}
 // প্রথমটা সবচেয়ে ভালো; না চললে নিজে থেকে পরেরটায় যায়
 // gemini-3.8-live আর 3.1-flash-live-এ মাঝে মাঝে অন্য কণ্ঠে কথা বলে ফেলে (Google-এর জানা সমস্যা);
 // 2.5 native audio-তে এটা দেখা যায়নি, তাই সেটাই প্রথমে। না চললে নিজে থেকে পরেরটায় যায়।
-const TRY=[{m:"gemini-2.5-flash-native-audio-latest"},{m:"gemini-3.8-live",lang:1},{m:"gemini-3.8-live"},{m:"gemini-3.1-flash-live-preview"}];
+const TRY=[{m:"gemini-2.5-flash-native-audio-latest",fast:1},{m:"gemini-2.5-flash-native-audio-latest"},{m:"gemini-3.8-live",lang:1},{m:"gemini-3.8-live"},{m:"gemini-3.1-flash-live-preview"}];
 const URLWS="wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=";
 const worklet=`registerProcessor("cap",class extends AudioWorkletProcessor{constructor(){super();this.b=new Int16Array(1024);this.i=0}process(x){const c=x[0][0];if(c)for(let k=0;k<c.length;k++){const v=Math.max(-1,Math.min(1,c[k]));this.b[this.i++]=v*32767;if(this.i==1024){this.port.postMessage(this.b.slice().buffer);this.i=0}}return true}})`;
 const b64=buf=>{const u=new Uint8Array(buf);let s="";for(let i=0;i<u.length;i++)s+=String.fromCharCode(u[i]);return btoa(s)};
@@ -417,7 +417,7 @@ async function start(){
  if(!key){msg("আগে Gemini API key বসান।");$("key").focus();return}
  if(!navigator.mediaDevices?.getUserMedia){msg("এভাবে খুললে মাইক চলবে না। ফাইল হিসেবে না খুলে https লিংক দিয়ে Chrome-এ খুলুন।");return}
  store.set("key",$("remember").checked?key:null);
- const c=call={id:Date.now(),key,cust:customers[$("who").value],mode:$("mode").value,voice:$("voice").value,model:Math.min(TRY.length-1,+store.get("try4")||0),src:new Set(),playAt:0,muted:false,ready:false};
+ const c=call={id:Date.now(),key,cust:customers[$("who").value],mode:$("mode").value,voice:$("voice").value,model:Math.min(TRY.length-1,+store.get("try5")||0),src:new Set(),playAt:0,muted:false,ready:false};
  $("talk").replaceChildren();$("rec").hidden=true;lastB=null;$("setup").hidden=true;tab("talk");
  const b=$("call");b.textContent="কল কাটুন";b.className="btn stop";
  state("মাইক চালু হচ্ছে…","ব্রাউজার জিজ্ঞেস করলে Allow চাপুন");
@@ -446,9 +446,9 @@ function connect(c){
  const timer=setTimeout(()=>{if(!c.ready)ws.close(4000,"timeout")},15000);
  ws.onopen=()=>{opened=true;
   const decl=model.startsWith("gemini-3.8")?tools.map(f=>({...f,behavior:"BLOCKING"})):tools;
-  ws.send(JSON.stringify({setup:{model:"models/"+model,generationConfig:{responseModalities:["AUDIO"],...(t.feel?{enableAffectiveDialog:true}:{}),speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:c.voice}}}},
+  ws.send(JSON.stringify({setup:{model:"models/"+model,generationConfig:{responseModalities:["AUDIO"],...(t.fast?{thinkingConfig:{thinkingBudget:0}}:{}),...(t.feel?{enableAffectiveDialog:true}:{}),speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:c.voice}}}},
    systemInstruction:{parts:[{text:prompt(c.cust,c.mode)}]},tools:[{functionDeclarations:decl}],
-   realtimeInputConfig:{automaticActivityDetection:{silenceDurationMs:600}},inputAudioTranscription:t.lang?{languageCodes:["bn-BD"],customVocabulary:[shop.name,...shop.products.map(p=>p.name),"এরিয়া","ডেলিভারি","ক্যাশ অন ডেলিভারি","ডিসকাউন্ট","অর্ডার","বিকাশ","নগদ","আপনাদের","কত টাকা"].filter(Boolean).slice(0,100)}:{},outputAudioTranscription:{}}}))};
+   realtimeInputConfig:{automaticActivityDetection:t.fast?{startOfSpeechSensitivity:"START_SENSITIVITY_HIGH",endOfSpeechSensitivity:"END_SENSITIVITY_HIGH",prefixPaddingMs:200,silenceDurationMs:500}:{silenceDurationMs:600}},inputAudioTranscription:t.lang?{languageCodes:["bn-BD"],customVocabulary:[shop.name,...shop.products.map(p=>p.name),"এরিয়া","ডেলিভারি","ক্যাশ অন ডেলিভারি","ডিসকাউন্ট","অর্ডার","বিকাশ","নগদ","আপনাদের","কত টাকা"].filter(Boolean).slice(0,100)}:{},outputAudioTranscription:{}}}))};
  let chain=Promise.resolve();
  ws.onmessage=e=>{chain=chain.then(async()=>{const t=typeof e.data=="string"?e.data:await e.data.text();if(call===c&&c.ws===ws)handle(c,JSON.parse(t))}).catch(x=>console.error(x))};
  ws.onclose=e=>{clearTimeout(timer);if(call!==c||c.ws!==ws)return;const r=e.reason||"";
@@ -459,7 +459,7 @@ function connect(c){
   finish((opened?"সংযোগ কেটে গেছে।":"ইন্টারনেট সংযোগ পাওয়া যায়নি।")+" আবার চেষ্টা করুন। সমস্যা থাকলে এই লেখাটার ছবি দিন: "+[e.code,c.errs,r].filter(Boolean).join(" "))};
 }
 function handle(c,m){
- if(m.setupComplete&&!c.ready){c.ready=true;c.t0=Date.now();store.set("try4",c.model);record(c);navigator.wakeLock?.request("screen").then(l=>{call===c?c.lock=l:l.release()}).catch(()=>{});state("কল চলছে",`${c.cust.name}, AI-এর সাথে কথা বলুন`);$("mute").hidden=false;
+ if(m.setupComplete&&!c.ready){c.ready=true;c.t0=Date.now();store.set("try5",c.model);record(c);navigator.wakeLock?.request("screen").then(l=>{call===c?c.lock=l:l.release()}).catch(()=>{});state("কল চলছে",`${c.cust.name}, AI-এর সাথে কথা বলুন`);$("mute").hidden=false;
   c.lastAct=Date.now();c.nudge=0;
   c.tick=setInterval(()=>{const s=Math.floor((Date.now()-c.t0)/1e3);watch(c,s);$("clock").textContent=bn(String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0"));if(s>=870)finish("ডেমোতে এক কল সর্বোচ্চ সাড়ে ১৪ মিনিট।")},500);
   c.ws.send(JSON.stringify({realtimeInput:{text:"[The call has just connected. Speak first, following THIS CALL.]"}}))}
@@ -482,9 +482,10 @@ function watch(c,s){
  if(!c.ready||c.ending||c.muted||c.ws.readyState!=1)return;
  const send=t=>c.ws.send(JSON.stringify({realtimeInput:{text:t}}));
  if(c.src.size)c.lastAct=Date.now();
+ if(c.inAn){const a=c.lvl||(c.lvl=new Uint8Array(c.inAn.fftSize));c.inAn.getByteTimeDomainData(a);let m=0;for(const v of a)m=Math.max(m,Math.abs(v-128));if(m>18)c.lastAct=Date.now()} // কাস্টমার কথা বলছেন
  const quiet=Date.now()-c.lastAct;
- if(c.nudge==0&&quiet>12000){c.nudge=1;c.lastAct=Date.now();send("[The customer has been silent for a while. Ask once, briefly and kindly, whether they can hear you.]")}
- else if(c.nudge==1&&quiet>12000){c.nudge=2;c.lastAct=Date.now();send("[The customer is still silent. Say a short goodbye and call end_call.]")}
+ if(c.nudge==0&&quiet>15000){c.nudge=1;c.lastAct=Date.now();send("[The customer has been silent for a while. Ask once, briefly and kindly, whether they can hear you.]")}
+ else if(c.nudge==1&&quiet>15000){c.nudge=2;c.lastAct=Date.now();send("[The customer is still silent. Say a short goodbye and call end_call.]")}
  if(s>=600&&!c.longSent){c.longSent=true;send("[The call has been long. Briefly sum up what was agreed and move to close the call politely.]")}
 }
 function play(c,d){
