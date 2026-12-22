@@ -250,6 +250,15 @@ function run(name,a){
   default:return{error:"Unknown action"};
  }
 }
+// দোকানের ঠিকানা আর ফোন নম্বর: HisabVely অ্যাকাউন্টের দোকানের তথ্য থেকে
+function shopContact(){
+ const c=shop.contact;if(!c)return"";
+ const digits=n=>n.split("").map(d=>"শূন্য এক দুই তিন চার পাঁচ ছয় সাত আট নয়".split(" ")[+d]??d).join(" ");
+ return`
+SHOP ADDRESS AND PHONE (from the shop's account)
+- If asked where the shop is or for its address: ${c.address?`"${c.address}". Say it as written; add nothing.`:"the shop has not given its address here; say someone from the shop will let them know, and call not_sure."}
+- If asked for the shop's phone number: ${c.phone?`${c.phone} (say it slowly, digit by digit: ${digits(c.phone)}). Offer to say it again.`:"the shop has not given a number here; say someone from the shop will let them know, and call not_sure."}`;
+}
 function deliveryText(){
  const r=deliveryRule(),c=shop.cfg;
  if(r.off)return"- This shop does not deliver: customers buy in the shop. Never promise delivery. Invite them to come, and give the address and opening hours from SHOP RULES. An order is kept for them to pick up; for price_quote and create_order use near_area true.";
@@ -294,6 +303,7 @@ ${shop.maxd>0?`- Discount: do not offer it at once. If asked, you may give up to
 
 SHOP RULES
 ${shop.rules}
+${shopContact()}
 ${shop.cfg?.faqs?.length?`
 THE SHOP'S OWN ANSWERS (when asked something like this, give this answer, in your own spoken words)
 ${shop.cfg.faqs.map(f=>`- Q: ${f.q}\n  A: ${f.a}`).join("\n")}
@@ -331,7 +341,7 @@ function fromHisabVely(d){
   c.openHours?`খোলা: ${c.openHours}`:"",
   c.returnPolicy?`ফেরত ও বদল: ${c.returnPolicy}`:"",
   c.notes||""].filter(Boolean).join("\n");
- return{name:d.shop.name,maxd:c.discountOn?Number(c.discountMax)||0:0,rules,cfg:c,
+ return{name:d.shop.name,maxd:c.discountOn?Number(c.discountMax)||0:0,rules,cfg:c,contact:{address:(d.shop.address||"").trim(),phone:(d.shop.phone||"").replace(/^\+?88/,"").replace(/\D/g,"")},
   products:d.products.map(p=>({id:p.id,name:p.name,unit:p.unit,price:tk(p.price),stock:Math.max(0,Math.floor(Number(p.stock)||0)),note:p.note||""}))};
 }
 function customersFrom(d){
