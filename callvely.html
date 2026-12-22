@@ -251,7 +251,9 @@ function run(name,a){
    call.demands=call.demands||[];if(!call.demands.some(d=>d.product.toLowerCase()==pr.toLowerCase()))call.demands.push({product:pr,note:a.note?String(a.note).slice(0,300):null});
    act(`চাহিদা লেখা হলো: ${pr}${a.note?` (${a.note})`:""}`);return{result:"noted"}}
   case"call_summary":call.summary=String(a.summary||"").slice(0,1000);call.mood=["happy","neutral","upset"].includes(a.mood)?a.mood:null;return{result:"ok"};
-  case"not_sure":return add("AI জানত না",a.question,{kind:"note",details:"AI উত্তর জানত না: "+a.question});
+  case"not_sure":{const q=String(a.question||"").trim().slice(0,300);if(!q)return{error:"Question needed."};
+   call.questions=call.questions||[];if(!call.questions.some(x=>x.toLowerCase()==q.toLowerCase()))call.questions.push(q);
+   act(`AI জানত না: ${q}`);return{result:"saved; the shop will answer it"}}
   case"end_call":call.ending=true;setTimeout(tryEnd,1500);return{result:"ok"};
   default:return{error:"Unknown action"};
  }
@@ -353,7 +355,7 @@ function fromHisabVely(d){
 }
 function customersFrom(d){
  const list=d.customers.map(c=>{const due=tk(c.due),last=c.recent.map(r=>`${r.date}: ${r.items||"পণ্য"} (মোট ${tk(r.total)} টাকা${tk(r.due)>0?`, এর মধ্যে বাকি ${tk(r.due)}`:""})`).join("; ");
-  return{id:c.id,name:c.name,tag:due>0?`বাকি ৳${bnTk(due)}`:"HisabVely",
+  return{id:c.id,name:c.name,noCall:!!c.noCall,tag:(due>0?`বাকি ৳${bnTk(due)}`:"HisabVely")+(c.noCall?" · কল করবেন না":""),
    info:`HisabVely-র কাস্টমার।${c.address?` এলাকা: ${c.address}।`:""}${c.phone?` ফোন: ${c.phone.replace(/^\+88/,"")}।`:""} মোট বাকি: ${due} টাকা।${last?` শেষের কেনাকাটা: ${last}।`:" আগের কেনাকাটার তথ্য নেই।"}`,
    why:due>0?`ভদ্রভাবে ${due} টাকা বাকির কথা মনে করিয়ে দিন এবং কবে দিতে পারবেন জেনে নিন (save_note দিয়ে লিখে রাখুন)। চাপ দেবেন না।`:"খোঁজ নিন আগের পণ্য কেমন লেগেছে, আর নতুন কিছু লাগবে কি না।",
    orders:[]}});
@@ -424,6 +426,8 @@ async function start(){
  const key=$("key").value.trim();msg("");
  if(!key){msg("আগে Gemini API key বসান।");$("key").focus();return}
  if(!navigator.mediaDevices?.getUserMedia){msg("এভাবে খুললে মাইক চলবে না। ফাইল হিসেবে না খুলে https লিংক দিয়ে Chrome-এ খুলুন।");return}
+ const cu=customers[$("who").value];
+ if($("mode").value=="out"&&cu?.noCall){msg(`${cu.name} HisabVely-র "কল করবেন না" তালিকায় আছেন, তাই AI তাঁকে কল করবে না।`);return}
  store.set("key",$("remember").checked?key:null);
  const c=call={id:Date.now(),key,cust:customers[$("who").value],mode:$("mode").value,voice:$("voice").value,model:Math.min(TRY.length-1,+store.get("try7")||0),src:new Set(),playAt:0,muted:false,ready:false};
  $("talk").replaceChildren();$("rec").hidden=true;lastB=null;$("setup").hidden=true;tab("talk");
@@ -504,7 +508,7 @@ function sendCall(c){
  if(!real||!hvKey||!c.ready||!c.t0)return;
  const t=TRY[c.model],body=JSON.stringify({ref:String(c.id),direction:c.mode=="out"?"out":"in",customerId:c.cust.id||null,startedAt:new Date(c.t0).toISOString(),
   durationSec:Math.min(7200,Math.round((Date.now()-c.t0)/1000)),transcript:(c.lines||[]).filter(l=>l.text.trim()).slice(0,400).map(l=>({who:l.who,text:l.text.slice(0,4000)})),
-  summary:c.summary||null,mood:c.mood||null,model:t.m.match(/\d\.\d/)[0],demands:(c.demands||[]).slice(0,20)});
+  summary:c.summary||null,mood:c.mood||null,model:t.m.match(/\d\.\d/)[0],demands:(c.demands||[]).slice(0,20),questions:(c.questions||[]).slice(0,20)});
  const go=n=>fetch("https://hisabvely.com/api/callvely/v1/calls",{method:"POST",keepalive:body.length<60000,headers:{Authorization:"Bearer "+hvKey,"Content-Type":"application/json"},body})
   .then(r=>{const p=$("rec");const x=el("span",null,r.ok?" · কলটা HisabVely-র কল খাতায় জমা হলো":" · কল খাতায় জমা হয়নি");p.append(x);p.hidden=false})
   .catch(()=>{if(n<2)setTimeout(()=>go(n+1),3000)});
