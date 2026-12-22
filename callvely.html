@@ -81,7 +81,7 @@ textarea{min-height:250px;resize:vertical}
       <select id="mode"><option value="in">কাস্টমার কল করেছেন, AI ধরছে</option><option value="out">AI নিজে কাস্টমারকে কল করছে</option></select></div>
     <div class="row" style="margin-top:14px">
       <div><label for="who">আপনি কে সাজবেন</label><select id="who"></select></div>
-      <div><label for="voice">AI-এর ভয়েস</label><select id="voice"><option value="Sulafat">মেয়ে, আন্তরিক</option><option value="Vindemiatrix">মেয়ে, নরম</option><option value="Callirrhoe">মেয়ে, সহজ</option><option value="Aoede">মেয়ে, হালকা</option><option value="Achird">ছেলে, বন্ধুসুলভ</option><option value="Umbriel">ছেলে, সহজ</option><option value="Zubenelgenubi">ছেলে, ঘরোয়া</option></select></div>
+      <div><label for="voice">AI-এর ভয়েস</label><select id="voice"><option value="Despina">মেয়ে, স্থির (কণ্ঠ সবচেয়ে কম বদলায়)</option><option value="Leda">মেয়ে, তরুণ</option><option value="Sulafat">মেয়ে, আন্তরিক</option><option value="Vindemiatrix">মেয়ে, নরম</option><option value="Callirrhoe">মেয়ে, সহজ</option><option value="Aoede">মেয়ে, হালকা</option><option value="Achird">ছেলে, বন্ধুসুলভ</option><option value="Umbriel">ছেলে, সহজ</option><option value="Zubenelgenubi">ছেলে, ঘরোয়া</option></select></div>
     </div>
   </div>
 
@@ -367,7 +367,7 @@ async function loadHisabVely(){
   store.set("hvkey",$("hvremember").checked?key:null);
   if(!real)fake=shop;
   real=fromHisabVely(d);shop=real;customers=customersFrom(d);hvKey=key;
-  if(d.settings?.voice)$("voice").value=d.settings.voice=="male"?"Achird":"Sulafat";
+  if(d.settings?.voice)$("voice").value=d.settings.voice=="male"?"Achird":"Despina";
   drawWho();drawShop();$("hvoff").hidden=false;$("brandsub").replaceChildren(document.createTextNode(d.shop.name),el("span","tag","HisabVely"));
   hvState(`যুক্ত হয়েছে: ${d.shop.name} · ${bn(d.products.length)}টি পণ্য · ${bn(d.customers.length)} জন কাস্টমার। পরের কলে AI এগুলোই জানবে।`);
  }catch(e){hvState("HisabVely-র সাথে যোগাযোগ হয়নি। ইন্টারনেট দেখে আবার চেষ্টা করুন।",true);console.warn(e)}
@@ -405,9 +405,9 @@ function state(a,b){$("state").textContent=a;$("sub").textContent=b||""}
 
 /* ---- কল ---- */
 // প্রথমটা সবচেয়ে ভালো; না চললে নিজে থেকে পরেরটায় যায়
-// gemini-3.8-live আর 3.1-flash-live-এ মাঝে মাঝে অন্য কণ্ঠে কথা বলে ফেলে (Google-এর জানা সমস্যা);
-// 2.5 native audio-তে এটা দেখা যায়নি, তাই সেটাই প্রথমে। না চললে নিজে থেকে পরেরটায় যায়।
-const TRY=[{m:"gemini-2.5-flash-native-audio-latest",fast:1},{m:"gemini-2.5-flash-native-audio-latest"},{m:"gemini-3.8-live",lang:1},{m:"gemini-3.8-live"},{m:"gemini-3.1-flash-live-preview"}];
+// 3.8 সবচেয়ে ভালো শোনে ও কথা বলে, কিন্তু মাঝে মাঝে অন্য কণ্ঠে বলে ফেলে (Google-এর জানা সমস্যা, এখনো সমাধান নেই)।
+// Despina কণ্ঠে এটা সবচেয়ে কম হয় (Google ফোরামের মাপে ০.৩%, Kore/Aoede-তে ২.৫%), তাই সেটাই প্রথম কণ্ঠ।
+const TRY=[{m:"gemini-3.8-live",lang:1},{m:"gemini-3.8-live"},{m:"gemini-3.1-flash-live-preview"},{m:"gemini-2.5-flash-native-audio-latest",fast:1}];
 const URLWS="wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=";
 const worklet=`registerProcessor("cap",class extends AudioWorkletProcessor{constructor(){super();this.b=new Int16Array(1024);this.i=0}process(x){const c=x[0][0];if(c)for(let k=0;k<c.length;k++){const v=Math.max(-1,Math.min(1,c[k]));this.b[this.i++]=v*32767;if(this.i==1024){this.port.postMessage(this.b.slice().buffer);this.i=0}}return true}})`;
 const b64=buf=>{const u=new Uint8Array(buf);let s="";for(let i=0;i<u.length;i++)s+=String.fromCharCode(u[i]);return btoa(s)};
@@ -417,7 +417,7 @@ async function start(){
  if(!key){msg("আগে Gemini API key বসান।");$("key").focus();return}
  if(!navigator.mediaDevices?.getUserMedia){msg("এভাবে খুললে মাইক চলবে না। ফাইল হিসেবে না খুলে https লিংক দিয়ে Chrome-এ খুলুন।");return}
  store.set("key",$("remember").checked?key:null);
- const c=call={id:Date.now(),key,cust:customers[$("who").value],mode:$("mode").value,voice:$("voice").value,model:Math.min(TRY.length-1,+store.get("try5")||0),src:new Set(),playAt:0,muted:false,ready:false};
+ const c=call={id:Date.now(),key,cust:customers[$("who").value],mode:$("mode").value,voice:$("voice").value,model:Math.min(TRY.length-1,+store.get("try6")||0),src:new Set(),playAt:0,muted:false,ready:false};
  $("talk").replaceChildren();$("rec").hidden=true;lastB=null;$("setup").hidden=true;tab("talk");
  const b=$("call");b.textContent="কল কাটুন";b.className="btn stop";
  state("মাইক চালু হচ্ছে…","ব্রাউজার জিজ্ঞেস করলে Allow চাপুন");
@@ -459,7 +459,7 @@ function connect(c){
   finish((opened?"সংযোগ কেটে গেছে।":"ইন্টারনেট সংযোগ পাওয়া যায়নি।")+" আবার চেষ্টা করুন। সমস্যা থাকলে এই লেখাটার ছবি দিন: "+[e.code,c.errs,r].filter(Boolean).join(" "))};
 }
 function handle(c,m){
- if(m.setupComplete&&!c.ready){c.ready=true;c.t0=Date.now();store.set("try5",c.model);record(c);navigator.wakeLock?.request("screen").then(l=>{call===c?c.lock=l:l.release()}).catch(()=>{});state("কল চলছে",`${c.cust.name}, AI-এর সাথে কথা বলুন`);$("mute").hidden=false;
+ if(m.setupComplete&&!c.ready){c.ready=true;c.t0=Date.now();store.set("try6",c.model);record(c);navigator.wakeLock?.request("screen").then(l=>{call===c?c.lock=l:l.release()}).catch(()=>{});state("কল চলছে",`${c.cust.name}, AI-এর সাথে কথা বলুন`);$("mute").hidden=false;
   c.lastAct=Date.now();c.nudge=0;
   c.tick=setInterval(()=>{const s=Math.floor((Date.now()-c.t0)/1e3);watch(c,s);$("clock").textContent=bn(String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0"));if(s>=870)finish("ডেমোতে এক কল সর্বোচ্চ সাড়ে ১৪ মিনিট।")},500);
   c.ws.send(JSON.stringify({realtimeInput:{text:"[The call has just connected. Speak first, following THIS CALL.]"}}))}
