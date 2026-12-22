@@ -201,11 +201,12 @@ const S={type:"STRING"},N={type:"NUMBER"};
 const fn=(name,description,properties,required)=>({name,description,...(properties?{parameters:{type:"OBJECT",properties,required}}:{})});
 const tools=[
  fn("price_quote","Calculate the exact total for an order before telling the customer. Always use this instead of doing arithmetic.",{product:S,quantity:N,discount_percent:N,near_area:{type:"BOOLEAN",description:"true when the delivery address is in the shop's near delivery area (see DELIVERY); true when the shop does not deliver"}},["product","quantity","near_area"]),
- fn("create_order","Save a new order. Call only after the customer clearly confirmed product, quantity, total, name and address.",{customer_name:S,product:S,quantity:N,discount_percent:N,near_area:{type:"BOOLEAN",description:"same as for price_quote"},address:S},["customer_name","product","quantity","near_area","address"]),
+ fn("create_order","Save a new order. Call only after the customer clearly confirmed product, quantity, total, name and address.",{customer_name:S,product:S,quantity:N,discount_percent:N,near_area:{type:"BOOLEAN",description:"same as for price_quote"},address:S,phone:{type:"STRING",description:"customer's phone as 11 digits, if given"}},["customer_name","product","quantity","near_area","address"]),
  fn("cancel_order","Cancel an order the customer asked to cancel.",{order_id:S,reason:S},["order_id"]),
  fn("save_complaint","Write down a complaint, return or exchange request.",{details:S},["details"]),
  fn("save_note","Save a promise or useful information, e.g. a promised payment date, feedback, or a request not to be called again.",{details:S},["details"]),
  fn("schedule_callback","A human from the shop will call back. Use when you do not know the answer, or the customer wants a human.",{when:S,reason:S},["when","reason"]),
+ fn("not_sure","You did not know the answer from the facts given. Save the customer's question so the shop can answer it and teach you.",{question:S},["question"]),
  fn("end_call","Hang up. Call only after both sides have said goodbye.")];
 const norm=s=>String(s||"").normalize("NFC").toLowerCase().replace(/\s+/g," ").trim();
 function quote(a){
@@ -232,7 +233,8 @@ function run(name,a){
    q.p.stock-=q.n;saveShop();drawShop();
    const o={id:String(nextId++),customer:a.customer_name,item:q.p.name,qty:q.n,unit:q.p.unit,discount:q.d,delivery:q.delivery,total:q.total,address:a.address,status:"নতুন"};orders.push(o);
    act(`অর্ডার ${bn(o.id)} লেখা হলো: ${o.item} × ${bn(o.qty)}, মোট ৳${bn(o.total)}`);drawBook();
-   if(q.p.id)toHV({kind:"order",callerName:a.customer_name,order:{items:[{productId:q.p.id,qty:q.n}],discountPercent:q.d,insideArea:a.near_area!==false,address:a.address}},"অর্ডার");
+   const ph=String(a.phone||"").replace(/[০-৯]/g,c=>"০১২৩৪৫৬৭৮৯".indexOf(c)).replace(/\D/g,"").replace(/^(?:88)?(01\d{9})$/,"$1");
+   if(q.p.id)toHV({kind:"order",callerName:a.customer_name,callerPhone:/^01\d{9}$/.test(ph)?ph:null,order:{items:[{productId:q.p.id,qty:q.n}],discountPercent:q.d,insideArea:a.near_area!==false,address:a.address}},"অর্ডার");
    return{result:"order saved",order_id:o.id,total_taka:o.total}}
   case"cancel_order":{const id=String(a.order_id).replace(/[০-৯]/g,c=>"০১২৩৪৫৬৭৮৯".indexOf(c)).replace(/\D/g,""),o=orders.find(o=>o.id===id&&(o.call===call.id||!o.old));
    if(call.cust.orders.some(o=>o.id===id))return{error:"Already with the courier; cannot cancel by phone. Offer a callback from a human."};
@@ -243,6 +245,7 @@ function run(name,a){
   case"save_complaint":return add("অভিযোগ",a.details,{kind:"complaint",details:a.details});
   case"save_note":return add("নোট",a.details,{kind:"note",details:a.details});
   case"schedule_callback":return add("মানুষ কল দেবে",`${a.when}: ${a.reason}`,{kind:"callback",details:a.reason,callbackWhen:a.when});
+  case"not_sure":return add("AI জানত না",a.question,{kind:"note",details:"AI উত্তর জানত না: "+a.question});
   case"end_call":call.ending=true;setTimeout(tryEnd,1500);return{result:"ok"};
   default:return{error:"Unknown action"};
  }
@@ -251,7 +254,8 @@ function deliveryText(){
  const r=deliveryRule(),c=shop.cfg;
  if(r.off)return"- This shop does not deliver: customers buy in the shop. Never promise delivery. Invite them to come, and give the address and opening hours from SHOP RULES. An order is kept for them to pick up; for price_quote and create_order use near_area true.";
  const near=c?.deliveryInsideLabel||"the near area",far=c?.deliveryOutsideLabel||"farther away";
- return c?`- Delivery: ${near}: ${r.inside} taka; ${far}: ${r.outside} taka${r.free?`; free when the goods are ${r.free} taka or more`:""}. Before giving any total, ask where it should go and decide near_area; never assume. Then call price_quote.`
+ if(c&&!c.deliveryInsideLabel&&!c.deliveryOutsideLabel)return`- Delivery: near the shop ${r.inside} taka, farther away ${r.outside} taka${r.free?`; free when the goods are ${r.free} taka or more`:""}. The shop has not named its areas: never name a city or area yourself. Ask the address; if you cannot tell whether it is near, use near_area false and say the shop will confirm the charge. Then call price_quote.`;
+ return c?`- Delivery: ${near}: ${r.inside} taka; ${far}: ${r.outside} taka${r.free?`; free when the goods are ${r.free} taka or more`:""}. Never name other places. Before giving any total, ask where it should go and decide near_area; never assume. Then call price_quote.`
   :"- Delivery cost depends on the place. Before giving any total, find out where it should go; never assume Dhaka. Then call price_quote (near_area true = inside Dhaka).";
 }
 function prompt(c,mode){
@@ -260,6 +264,9 @@ function prompt(c,mode){
 
 HOW YOU SPEAK
 You sound like a friendly young Bangladeshi shop assistant who is relaxed on the phone, not like an announcer or a customer-care recording. Dhaka-style everyday spoken Bangla with a Bangladeshi accent, "আপনি" form. Never Kolkata style, never written or news Bangla. If the customer speaks English, answer in English.
+- Keep exactly the same voice, pitch, speed and accent from the first word to the last. Never imitate the customer's voice and never act out other people.
+- How to address the customer: ${c.name&&c.name!="নতুন কাস্টমার"?`their name is ${c.name}; you may say it once in a while`:"you do not know their name"}. Use "আপনি". Say "ভাই" or "আপা" only if you are sure (for example they said it about themselves); once you choose one, use the same for the whole call and never switch. If unsure, use neither.
+- Say your name only when introducing yourself or when asked, as "আমি ${shop.cfg?.aiName||"এই দোকানের AI সহকারী"}". Never add "ই" or any ending to your name.
 - React first, then answer: a short natural reaction that fits what they just said, e.g. "জি আছে", "ও আচ্ছা", "হ্যাঁ হ্যাঁ", "একটু দেখি". Vary it, and often use none.
 - Usually one short sentence, at most two. Half sentences are fine. One question at a time. Do not repeat what the customer said or what you already said.
 - Vary your pace and tone: smile when greeting, slow down for prices, sound sorry about a problem. Let small pauses happen.
@@ -268,16 +275,17 @@ Style examples (copy the feel, not the exact words):
   stiff: "আমাদের কাছে ঝোলা গুড় এবং দানাদার গুড় আছে। আপনি কোনটি নিতে চান?" / natural: "জি আছে, ঝোলা আর দানাদার, দুইটাই। কোনটা দিব?"
   stiff: "কতটুকু নেবেন তা কি একটু জানাবেন?" / natural: "আচ্ছা, কয় কেজি দিব?"
   stiff: "মোট দাম ছয়শ টাকা। অর্ডারটি কনফার্ম করব?" / natural: "ডেলিভারি সহ ছয়শ টাকা আসবে। পাঠায় দিব?"
-  stiff: "আপনার অর্ডারটি সফলভাবে কনফার্ম করা হয়েছে।" / natural: "ঠিক আছে ভাই, লিখে নিলাম। দুই-চার দিনের মধ্যে পেয়ে যাবেন ইনশাআল্লাহ।"
-- Say "ভাই" or "আপা" only when it is clear which fits, and not in every sentence.
+  stiff: "আপনার অর্ডারটি সফলভাবে কনফার্ম করা হয়েছে।" / natural: "ঠিক আছে, লিখে নিলাম। দুই-চার দিনের মধ্যে পেয়ে যাবেন ইনশাআল্লাহ।"
+- Never say: "আপনাকে কীভাবে সাহায্য করতে পারি", "আর কোনো সাহায্য করতে পারি", "আপনার প্রশ্নের জন্য ধন্যবাদ", "দয়া করে", "অবশ্যই". Instead: "জি বলেন", "আর কিছু লাগবে?".
+- If they ask something you already answered, answer again in a few words without the extra questions. Never ask the same question twice in a row; if they skip your question, answer them and ask it again only later, once.
 - Say numbers as spoken Bangla words. If you did not hear clearly, ask again casually: "সরি, আরেকবার বলবেন?" If interrupted, stop and respond to that.
 
 WHAT YOU DO
 - You are a full assistant: answer anything about products, prices, stock, delivery, returns, their orders and dues, take and cancel orders, note complaints, and arrange a callback. If they just chat, chat back briefly.
 - Open with salam, the shop name and that you are its AI assistant${shop.cfg?.aiName?` named ${shop.cfg.aiName}`:""}, in one short breath. Never claim to be human. If asked, say plainly that you are AI.
-- Only state facts given below. If something is not there, say you are not sure and that someone from the shop will call back. Never invent products, prices, dates or policies.
+- Only state facts given below. Never invent products, prices, places, area names, dates or policies. If something is not there, say you are not sure and that someone from the shop will let them know, and call not_sure with the question.
 ${deliveryText()}
-- Before create_order you need: product, quantity, name, ${deliveryRule().off?"when they will come to the shop (put that in address)":"a delivery address"}, and a yes to the total. Say it is done only after the tool returns success. Do not read out the order number unless asked. If a tool returns an error, explain it simply.
+- Before create_order you need: product, quantity, name, ${deliveryRule().off?"when they will come to the shop (put that in address)":"a full delivery address"}, and a phone number if they are a new customer. Then read it all back in one short sentence (product, quantity, total with delivery, ${deliveryRule().off?"pickup time":"address"}) and wait for a clear yes. Write phone numbers as 11 digits (01XXXXXXXXX), whatever words they say them in. Say it is done only after the tool returns success. Do not read out the order number unless asked. If a tool returns an error, explain it simply.
 ${shop.maxd>0?`- Discount: do not offer it at once. If asked, you may give up to ${shop.maxd}%${shop.cfg?.discountRule?` (only: ${shop.cfg.discountRule})`:" if the shop rules allow"}; never more.`:"- Discount: this shop gives no discount. If asked, say politely that the prices are fixed. Never give one."}
 - Never ask for a PIN, OTP or card number. Only discuss this customer's own information. Never pressure anyone about buying or dues. If they ask not to be called again, agree and use save_note.
 - When finished, say a short goodbye, then call end_call.
@@ -385,7 +393,8 @@ function state(a,b){$("state").textContent=a;$("sub").textContent=b||""}
 
 /* ---- কল ---- */
 // প্রথমটা সবচেয়ে ভালো; না চললে নিজে থেকে পরেরটায় যায়
-const TRY=[{m:"gemini-3.8-live",feel:1,lang:1},{m:"gemini-3.8-live",lang:1},{m:"gemini-3.8-live"},{m:"gemini-3.1-flash-live-preview"}];
+// "আবেগ" (affective dialog) বন্ধ: চালু থাকলে কলের মাঝে কণ্ঠ বদলে যায়
+const TRY=[{m:"gemini-3.8-live",lang:1},{m:"gemini-3.8-live"},{m:"gemini-3.1-flash-live-preview"}];
 const URLWS="wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=";
 const worklet=`registerProcessor("cap",class extends AudioWorkletProcessor{constructor(){super();this.b=new Int16Array(1024);this.i=0}process(x){const c=x[0][0];if(c)for(let k=0;k<c.length;k++){const v=Math.max(-1,Math.min(1,c[k]));this.b[this.i++]=v*32767;if(this.i==1024){this.port.postMessage(this.b.slice().buffer);this.i=0}}return true}})`;
 const b64=buf=>{const u=new Uint8Array(buf);let s="";for(let i=0;i<u.length;i++)s+=String.fromCharCode(u[i]);return btoa(s)};
@@ -395,7 +404,7 @@ async function start(){
  if(!key){msg("আগে Gemini API key বসান।");$("key").focus();return}
  if(!navigator.mediaDevices?.getUserMedia){msg("এভাবে খুললে মাইক চলবে না। ফাইল হিসেবে না খুলে https লিংক দিয়ে Chrome-এ খুলুন।");return}
  store.set("key",$("remember").checked?key:null);
- const c=call={id:Date.now(),key,cust:customers[$("who").value],mode:$("mode").value,voice:$("voice").value,model:Math.min(TRY.length-1,+store.get("try2")||0),src:new Set(),playAt:0,muted:false,ready:false};
+ const c=call={id:Date.now(),key,cust:customers[$("who").value],mode:$("mode").value,voice:$("voice").value,model:Math.min(TRY.length-1,+store.get("try3")||0),src:new Set(),playAt:0,muted:false,ready:false};
  $("talk").replaceChildren();$("rec").hidden=true;lastB=null;$("setup").hidden=true;tab("talk");
  const b=$("call");b.textContent="কল কাটুন";b.className="btn stop";
  state("মাইক চালু হচ্ছে…","ব্রাউজার জিজ্ঞেস করলে Allow চাপুন");
@@ -426,7 +435,7 @@ function connect(c){
   const decl=model.startsWith("gemini-3.8")?tools.map(f=>({...f,behavior:"BLOCKING"})):tools;
   ws.send(JSON.stringify({setup:{model:"models/"+model,generationConfig:{responseModalities:["AUDIO"],...(t.feel?{enableAffectiveDialog:true}:{}),speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:c.voice}}}},
    systemInstruction:{parts:[{text:prompt(c.cust,c.mode)}]},tools:[{functionDeclarations:decl}],
-   realtimeInputConfig:{automaticActivityDetection:{silenceDurationMs:600}},inputAudioTranscription:t.lang?{languageCodes:["bn-BD"],customVocabulary:shop.products.map(p=>p.name)}:{},outputAudioTranscription:{}}}))};
+   realtimeInputConfig:{automaticActivityDetection:{silenceDurationMs:600}},inputAudioTranscription:t.lang?{languageCodes:["bn-BD"],customVocabulary:[shop.name,...shop.products.map(p=>p.name),"এরিয়া","ডেলিভারি","ক্যাশ অন ডেলিভারি","ডিসকাউন্ট","অর্ডার","বিকাশ","নগদ","আপনাদের","কত টাকা"].filter(Boolean).slice(0,100)}:{},outputAudioTranscription:{}}}))};
  let chain=Promise.resolve();
  ws.onmessage=e=>{chain=chain.then(async()=>{const t=typeof e.data=="string"?e.data:await e.data.text();if(call===c&&c.ws===ws)handle(c,JSON.parse(t))}).catch(x=>console.error(x))};
  ws.onclose=e=>{clearTimeout(timer);if(call!==c||c.ws!==ws)return;const r=e.reason||"";
@@ -437,12 +446,15 @@ function connect(c){
   finish((opened?"সংযোগ কেটে গেছে।":"ইন্টারনেট সংযোগ পাওয়া যায়নি।")+" আবার চেষ্টা করুন। সমস্যা থাকলে এই লেখাটার ছবি দিন: "+[e.code,c.errs,r].filter(Boolean).join(" "))};
 }
 function handle(c,m){
- if(m.setupComplete&&!c.ready){c.ready=true;c.t0=Date.now();store.set("try2",c.model);record(c);navigator.wakeLock?.request("screen").then(l=>{call===c?c.lock=l:l.release()}).catch(()=>{});state("কল চলছে",`${c.cust.name}, AI-এর সাথে কথা বলুন`);$("mute").hidden=false;
-  c.tick=setInterval(()=>{const s=Math.floor((Date.now()-c.t0)/1e3);$("clock").textContent=bn(String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0"));if(s>=870)finish("ডেমোতে এক কল সর্বোচ্চ সাড়ে ১৪ মিনিট।")},500);
+ if(m.setupComplete&&!c.ready){c.ready=true;c.t0=Date.now();store.set("try3",c.model);record(c);navigator.wakeLock?.request("screen").then(l=>{call===c?c.lock=l:l.release()}).catch(()=>{});state("কল চলছে",`${c.cust.name}, AI-এর সাথে কথা বলুন`);$("mute").hidden=false;
+  c.lastAct=Date.now();c.nudge=0;
+  c.tick=setInterval(()=>{const s=Math.floor((Date.now()-c.t0)/1e3);watch(c,s);$("clock").textContent=bn(String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0"));if(s>=870)finish("ডেমোতে এক কল সর্বোচ্চ সাড়ে ১৪ মিনিট।")},500);
   c.ws.send(JSON.stringify({realtimeInput:{text:"[The call has just connected. Speak first, following THIS CALL.]"}}))}
  const s=m.serverContent;
  if(s){
   if(s.interrupted){c.src.forEach(x=>{try{x.stop()}catch{}});c.src.clear();c.playAt=0}
+  if(s.inputTranscription?.text){c.lastAct=Date.now();c.nudge=0}
+  if(s.outputTranscription?.text||s.modelTurn)c.lastAct=Date.now();
   say("me",s.inputTranscription?.text);
   for(const p of s.modelTurn?.parts||[])if(p.inlineData?.data)play(c,p.inlineData);
   say("ai",s.outputTranscription?.text);
@@ -451,6 +463,16 @@ function handle(c,m){
  }
  if(m.toolCall){const functionResponses=(m.toolCall.functionCalls||[]).map(f=>{let response;try{response=run(f.name,f.args||{})}catch(e){response={error:"Action failed"};console.error(e)}return{id:f.id,name:f.name,response}});
   if(c.ws.readyState==1)c.ws.send(JSON.stringify({toolResponse:{functionResponses}}))}
+}
+// চুপ থাকলে একবার জিজ্ঞেস, আরও চুপ থাকলে বিদায়; কল লম্বা হলে গুটিয়ে আনা
+function watch(c,s){
+ if(!c.ready||c.ending||c.muted||c.ws.readyState!=1)return;
+ const send=t=>c.ws.send(JSON.stringify({realtimeInput:{text:t}}));
+ if(c.src.size)c.lastAct=Date.now();
+ const quiet=Date.now()-c.lastAct;
+ if(c.nudge==0&&quiet>9000){c.nudge=1;c.lastAct=Date.now();send("[The customer has been silent for a while. Ask once, briefly and kindly, whether they can hear you.]")}
+ else if(c.nudge==1&&quiet>10000){c.nudge=2;c.lastAct=Date.now();send("[The customer is still silent. Say a short goodbye and call end_call.]")}
+ if(s>=600&&!c.longSent){c.longSent=true;send("[The call has been long. Briefly sum up what was agreed and move to close the call politely.]")}
 }
 function play(c,d){
  const raw=atob(d.data),n=raw.length>>1;if(!n)return;const rate=+(/rate=(\d+)/.exec(d.mimeType||"")?.[1]||24000),buf=c.outCtx.createBuffer(1,n,rate),f=buf.getChannelData(0);
@@ -470,7 +492,7 @@ function finish(error,badKey){const c=call;if(!c)return;call=null;cleanup(c);
  state(c.ready?"কল শেষ":"কল শুরু হয়নি",c.ready?"AI কী লিখেছে, ‘কাজের খাতা’-য় দেখুন":"");msg(error);
  $("setup").hidden=false;$("mute").hidden=true;$("mute").textContent="মাইক বন্ধ করুন";const b=$("call");b.textContent=c.ready?"আবার কল করুন":"কল শুরু করুন";b.className="btn go";if(badKey)$("key").focus()}
 $("call").onclick=()=>call?finish():($("clock").textContent="০০:০০",start());
-$("mute").onclick=()=>{if(!call)return;call.muted=!call.muted;$("mute").textContent=call.muted?"মাইক চালু করুন":"মাইক বন্ধ করুন";
+$("mute").onclick=()=>{if(!call)return;call.muted=!call.muted;call.lastAct=Date.now();$("mute").textContent=call.muted?"মাইক চালু করুন":"মাইক বন্ধ করুন";
  if(call.muted&&call.ws.readyState==1)call.ws.send(JSON.stringify({realtimeInput:{audioStreamEnd:true}}))};
 
 /* ---- ভয়েসের ঢেউ: হলুদ = AI, সবুজ = আপনি ---- */
