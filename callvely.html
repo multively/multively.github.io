@@ -206,6 +206,8 @@ const tools=[
  fn("save_complaint","Write down a complaint, return or exchange request.",{details:S},["details"]),
  fn("save_note","Save a promise or useful information, e.g. a promised payment date, feedback, or a request not to be called again.",{details:S},["details"]),
  fn("schedule_callback","A human from the shop will call back. Use when you do not know the answer, or the customer wants a human.",{when:S,reason:S},["when","reason"]),
+ fn("note_demand","The customer wants a product this shop does not have, or one whose stock is 0. Write it down so the shop can bring it in. Call once per product.",{product:{type:"STRING",description:"the product as the customer named it, or its exact name from PRODUCTS if it is there with stock 0"},note:{type:"STRING",description:"size, colour, brand or quantity they want, if said"}},["product"]),
+ fn("call_summary","Right before your goodbye, write what happened in this call for the shop: one or two short Bangla sentences, and how the customer seemed.",{summary:S,mood:{type:"STRING",enum:["happy","neutral","upset"]}},["summary","mood"]),
  fn("not_sure","You did not know the answer from the facts given. Save the customer's question so the shop can answer it and teach you.",{question:S},["question"]),
  fn("end_call","Hang up. Call only after both sides have said goodbye.")];
 const norm=s=>String(s||"").normalize("NFC").toLowerCase().replace(/\s+/g," ").trim();
@@ -245,6 +247,10 @@ function run(name,a){
   case"save_complaint":return add("অভিযোগ",a.details,{kind:"complaint",details:a.details});
   case"save_note":return add("নোট",a.details,{kind:"note",details:a.details});
   case"schedule_callback":return add("মানুষ কল দেবে",`${a.when}: ${a.reason}`,{kind:"callback",details:a.reason,callbackWhen:a.when});
+  case"note_demand":{const pr=String(a.product||"").trim().slice(0,120);if(!pr)return{error:"Product name needed."};
+   call.demands=call.demands||[];if(!call.demands.some(d=>d.product.toLowerCase()==pr.toLowerCase()))call.demands.push({product:pr,note:a.note?String(a.note).slice(0,300):null});
+   act(`চাহিদা লেখা হলো: ${pr}${a.note?` (${a.note})`:""}`);return{result:"noted"}}
+  case"call_summary":call.summary=String(a.summary||"").slice(0,1000);call.mood=["happy","neutral","upset"].includes(a.mood)?a.mood:null;return{result:"ok"};
   case"not_sure":return add("AI জানত না",a.question,{kind:"note",details:"AI উত্তর জানত না: "+a.question});
   case"end_call":call.ending=true;setTimeout(tryEnd,1500);return{result:"ok"};
   default:return{error:"Unknown action"};
@@ -299,7 +305,8 @@ ${deliveryText()}
 - Before create_order you need: product, quantity, name, ${deliveryRule().off?"when they will come to the shop (put that in address)":"a full delivery address"}, and a phone number if they are a new customer. Then read it all back in one short sentence (product, quantity, total with delivery, ${deliveryRule().off?"pickup time":"address"}) and wait for a clear yes. Write phone numbers as 11 digits (01XXXXXXXXX), whatever words they say them in. Say it is done only after the tool returns success. Do not read out the order number unless asked. If a tool returns an error, explain it simply.
 ${shop.maxd>0?`- Discount: do not offer it at once. If asked, you may give up to ${shop.maxd}%${shop.cfg?.discountRule?` (only: ${shop.cfg.discountRule})`:" if the shop rules allow"}; never more.`:"- Discount: this shop gives no discount. If asked, say politely that the prices are fixed. Never give one."}
 - Never ask for a PIN, OTP or card number. Only discuss this customer's own information. Never pressure anyone about buying or dues. If they ask not to be called again, agree and use save_note.
-- When finished, say a short goodbye, then call end_call.
+- If they want a product the shop does not have, or one with stock 0, say so honestly and call note_demand (offer a similar product only if one is in PRODUCTS).
+- When finished: call call_summary, say a short goodbye, then call end_call.
 
 SHOP RULES
 ${shop.rules}
@@ -396,8 +403,9 @@ function toHV(task,label){
 /* ---- কথাবার্তার লেখা ---- */
 let lastB=null;
 const show=e=>{if(innerWidth>900)e.scrollIntoView({block:"nearest"})}; // ফোনে পাতা নিজে থেকে সরবে না
-function say(side,t){if(!t)return;$("hint").hidden=true;
- if(!lastB||lastB.side!==side){const d=el("div","b"+(side=="me"?" me":""));d.append(el("small",null,side=="me"?"কাস্টমার (আপনি)":"AI"));const s=el("span");d.append(s);$("talk").append(d);lastB={side,s}}
+function say(side,t){if(!t)return;$("hint").hidden=true;const L=call&&(call.lines||(call.lines=[]));
+ if(!lastB||lastB.side!==side){const d=el("div","b"+(side=="me"?" me":""));d.append(el("small",null,side=="me"?"কাস্টমার (আপনি)":"AI"));const s=el("span");d.append(s);$("talk").append(d);lastB={side,s};L?.push({who:side,text:""})}
+ if(L?.length)L[L.length-1].text+=t;
  lastB.s.textContent+=t;show(lastB.s)}
 function act(t){$("hint").hidden=true;const d=el("div","b act",t);$("talk").append(d);lastB=null;show(d)}
 function msg(t){$("msg").textContent=t||"";$("msg").hidden=!t}
@@ -488,9 +496,20 @@ function record(c){ // রেকর্ড শুধু এই ফোনেই �
 }
 function tryEnd(){const c=call;if(c?.ending&&!c.src.size)finish()}
 function cleanup(c){if(c.rec?.state=="recording")c.rec.stop();c.lock?.release().catch(()=>{});clearInterval(c.tick);c.mic?.getTracks().forEach(t=>t.stop());for(const x of[c.inCtx,c.outCtx])if(x&&x.state!="closed")x.close();if(c.ws&&c.ws.readyState<2)c.ws.close(1000)}
-function finish(error,badKey){const c=call;if(!c)return;call=null;cleanup(c);
+function finish(error,badKey){const c=call;if(!c)return;call=null;cleanup(c);sendCall(c);
  state(c.ready?"কল শেষ":"কল শুরু হয়নি",c.ready?"AI কী লিখেছে, ‘কাজের খাতা’-য় দেখুন":"");msg(error);
  $("setup").hidden=false;$("mute").hidden=true;$("mute").textContent="মাইক বন্ধ করুন";const b=$("call");b.textContent=c.ready?"আবার কল করুন":"কল শুরু করুন";b.className="btn go";if(badKey)$("key").focus()}
+// কল শেষে কলটা (কথাবার্তা, সারাংশ, চাহিদা) HisabVely-র "কল খাতা"-য় পাঠানো, শুধু আসল দোকানে
+function sendCall(c){
+ if(!real||!hvKey||!c.ready||!c.t0)return;
+ const t=TRY[c.model],body=JSON.stringify({ref:String(c.id),direction:c.mode=="out"?"out":"in",customerId:c.cust.id||null,startedAt:new Date(c.t0).toISOString(),
+  durationSec:Math.min(7200,Math.round((Date.now()-c.t0)/1000)),transcript:(c.lines||[]).filter(l=>l.text.trim()).slice(0,400).map(l=>({who:l.who,text:l.text.slice(0,4000)})),
+  summary:c.summary||null,mood:c.mood||null,model:t.m.match(/\d\.\d/)[0],demands:(c.demands||[]).slice(0,20)});
+ const go=n=>fetch("https://hisabvely.com/api/callvely/v1/calls",{method:"POST",keepalive:body.length<60000,headers:{Authorization:"Bearer "+hvKey,"Content-Type":"application/json"},body})
+  .then(r=>{const p=$("rec");const x=el("span",null,r.ok?" · কলটা HisabVely-র কল খাতায় জমা হলো":" · কল খাতায় জমা হয়নি");p.append(x);p.hidden=false})
+  .catch(()=>{if(n<2)setTimeout(()=>go(n+1),3000)});
+ go(0);
+}
 $("call").onclick=()=>call?finish():($("clock").textContent="০০:০০",start());
 $("mute").onclick=()=>{if(!call)return;call.muted=!call.muted;$("mute").textContent=call.muted?"মাইক চালু করুন":"মাইক বন্ধ করুন";
  if(call.muted&&call.ws.readyState==1)call.ws.send(JSON.stringify({realtimeInput:{audioStreamEnd:true}}))};
